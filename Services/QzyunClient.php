@@ -25,6 +25,9 @@ class QzyunClient
     /** 云盘业务码：密码错误 */
     public const CODE_INCORRECT_PASSWORD = 40069;
 
+    /** 云盘业务码：邮箱或密码错误（v4 部分版本使用 40080） */
+    public const CODE_INCORRECT_CREDENTIAL = 40080;
+
     /** 云盘业务码：锁定冲突（如上传会话未结束） */
     public const CODE_LOCK_CONFLICT = 40073;
 
@@ -275,6 +278,7 @@ class QzyunClient
             404 => '文件或目录不存在',
             40019 => '该功能未在云盘站点开启',
             40069 => '账号或密码错误',
+            self::CODE_INCORRECT_CREDENTIAL => '账号或密码错误',
         ];
 
         if ($msg !== '' && ! preg_match('/^[\x00-\x7F]+$/', $msg)) {

@@ -74,6 +74,26 @@ class QzyunClientTest extends TestCase
         }
     }
 
+    public function test_邮箱或密码错误码40080同样翻译为中文提示(): void
+    {
+        Http::fake([
+            'https://pan.cdn.ad/api/v4/session/token' => Http::response([
+                'code' => 40080,
+                'msg' => 'Incorrect password or email address',
+            ], 200),
+        ]);
+
+        $client = new QzyunClient(baseUrl: 'https://pan.cdn.ad', timeout: 5, transferTimeout: 10);
+
+        try {
+            $client->login('nobody@example.com', '123456');
+            $this->fail('凭据错误应抛出异常');
+        } catch (QzyunException $e) {
+            $this->assertSame(40080, $e->bizCode());
+            $this->assertSame('账号或密码错误', $e->getMessage());
+        }
+    }
+
     public function test_令牌临期时先刷新再请求(): void
     {
         Http::fake([

@@ -98,5 +98,5 @@ A：密码与刷新令牌都用 `APP_KEY` 派生的 AES-256 加密存储，`APP_
 ## 六、验证记录（2026-12-10）
 
 - 真实账号 `715287@qq.com`（站点 `https://pan.qzyun.net`）端到端通过：模拟登录成功 → 根目录列出 6 个条目 → 容量 `1TB / 已用 12.5GB` → 站点聚合正确；验证用连接记录已清理。
-- 应用级测试：`php artisan test app/Apps/CmsproQzyun/Tests` → **24 项 / 115 断言通过**。
-- `https://pan.cdn.ad` 经接口探测确认为同一套 Cloudreve v4（`site/config/basic` 返回 `title=FullStack Storage`，`session/token` 返回同结构错误码），未持有该站点账号，故未做登录验证。
+- 应用级测试：`php artisan test app/Apps/CmsproQzyun/Tests` → **25 项 / 117 断言通过**。
+- `https://pan.cdn.ad` 经接口探测确认为同一套 Cloudreve v4（`site/config/basic` 返回 `title=FullStack Storage`；用应用客户端请求 `session/token` 返回 `40080 Incorrect password or email address`，已被翻译为「账号或密码错误」）。未持有该站点账号，故未做登录成功与文件操作验证。

@@ -65,7 +65,7 @@ CmsproQzyun/
 ├── Views/Admin/connections/          # 账号列表 + 表单片段
 ├── Views/Admin/shares/               # 分享列表
 ├── Views/Admin/settings/             # 设置页（固定底部保存栏）
-├── Tests/                            # 24 项：Unit 6 + Feature 18
+├── Tests/                            # 25 项：Unit 7 + Feature 18
 └── doc/                              # 特性清单 / 使用指南 / 扩展指南
 ```
 
@@ -83,7 +83,7 @@ CmsproQzyun/
 php artisan test app/Apps/CmsproQzyun/Tests
 ```
 
-当前结果：**24 项通过 / 115 断言**（Unit 6 项覆盖登录、令牌刷新与重试、分页合并、路径编码；Feature 18 项覆盖连接 CRUD、站点聚合与筛选、多账号隔离、文件浏览与新建删除、设置读写与校验、四个页面渲染）。
+当前结果：**25 项通过 / 117 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 18 项覆盖连接 CRUD、站点聚合与筛选、多账号隔离、文件浏览与新建删除、设置读写与校验、四个页面渲染）。
 
 ## 已知限制
 
