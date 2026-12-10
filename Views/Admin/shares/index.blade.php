@@ -21,10 +21,10 @@
             <div class="layui-card">
                 <div class="layui-card-body">
                     <div class="qz-share-tip">分享在「文件管理」中右键文件创建；此处用于查看已创建的分享链接、复制链接或取消分享。</div>
-                    <form class="layui-form" id="qzShareSearch" action="">
+                    <form class="layui-form" id="qzShareSearch" lay-filter="qzShareSearch" action="">
                         <div class="layui-inline">
                             <div class="layui-input-inline" style="width: 220px;">
-                                <select id="qzShareConn" lay-ignore aria-label="选择账号"></select>
+                                <select id="qzShareConn" lay-filter="qzShareConnFilter" aria-label="选择账号"></select>
                             </div>
                         </div>
                         <div class="layui-inline">
@@ -49,8 +49,8 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['table', 'layer', 'jquery'], function () {
-    var table = layui.table, layer = layui.layer, $ = layui.jquery;
+layui.use(['table', 'form', 'layer', 'jquery'], function () {
+    var table = layui.table, form = layui.form, layer = layui.layer, $ = layui.jquery;
     var API = '/api/admin/cmspro/qzyun';
     var PERM = 'cmspro.qzyun.share';
     var tableReady = false;
@@ -175,12 +175,13 @@ layui.use(['table', 'layer', 'jquery'], function () {
             list.forEach(function (item) { html += '<option value="' + item.id + '">' + esc(item.name) + '</option>'; });
             $('#qzShareConn').html(html || '<option value="0">未配置账号</option>');
             connectionId = list.length ? list[0].id : 0;
+            form.render('select', 'qzShareSearch');
             reload();
         });
     }
 
-    $('#qzShareConn').on('change', function () {
-        connectionId = parseInt($(this).val(), 10) || 0;
+    form.on('select(qzShareConnFilter)', function (data) {
+        connectionId = parseInt(data.value, 10) || 0;
         reload();
     });
     $('#qzShareReload').on('click', reload);

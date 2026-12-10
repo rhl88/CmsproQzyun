@@ -22,10 +22,10 @@
             <div class="layui-card">
                 <div class="layui-card-body">
                     <div class="qz-page-tip">支持多个站点、每个站点多个账号：站点地址 + 登录邮箱 + 登录密码保存后自动模拟登录，令牌失效会自动续期；续期失败请点「测试登录」重新登录。</div>
-                    <form class="layui-form" id="qzSearchForm" action="">
+                    <form class="layui-form" id="qzSearchForm" lay-filter="qzSearchForm" action="">
                         <div class="layui-inline">
                             <div class="layui-input-inline" style="width: 230px;">
-                                <select id="qzSite" lay-ignore aria-label="按站点筛选"></select>
+                                <select id="qzSite" lay-filter="qzSiteFilter" aria-label="按站点筛选"></select>
                             </div>
                         </div>
                         <div class="layui-inline">
@@ -177,12 +177,19 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
             if (current && $('#qzSite option').filter(function () { return this.value === current; }).length) {
                 $('#qzSite').val(current);
             }
+            form.render('select', 'qzSearchForm');
         });
     }
 
-    $('#qzSite').on('change', reload);
+    form.on('select(qzSiteFilter)', function () { reload(); });
     $('#qzSearch').on('click', reload);
-    $('#qzReset').on('click', function () { setTimeout(reload, 10); });
+    $('#qzReset').on('click', function () {
+        setTimeout(function () {
+            $('#qzSite').val('');
+            form.render('select', 'qzSearchForm');
+            reload();
+        }, 10);
+    });
 
     reload();
 

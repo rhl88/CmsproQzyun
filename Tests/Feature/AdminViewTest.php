@@ -43,6 +43,11 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('qzConnTable', false);
         $response->assertSee('全部站点', false);
         $response->assertSee('qzConnForm', false);
+        // 站点筛选使用 Layui select（动态 options 后重新渲染）
+        $response->assertSee('lay-filter="qzSiteFilter"', false);
+        $response->assertSee("form.render('select', 'qzSearchForm')", false);
+        $response->assertSee("form.on('select(qzSiteFilter)'", false);
+        $response->assertDontSee('id="qzSite" lay-ignore', false);
         // 字段说明只由 field-tips 承载
         $response->assertSee('field-tips', false);
         $response->assertDontSee('layui-word-aux', false);
@@ -61,6 +66,11 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee("layout: ['count', 'prev', 'page', 'next', 'limit']", false);
         $response->assertSee('qzShareMore', false);
         $response->assertSee('next_page_token', false);
+        // 账号筛选使用 Layui select（动态 options 后重新渲染）
+        $response->assertSee('lay-filter="qzShareConnFilter"', false);
+        $response->assertSee("form.render('select', 'qzShareSearch')", false);
+        $response->assertSee("form.on('select(qzShareConnFilter)'", false);
+        $response->assertDontSee('id="qzShareConn" lay-ignore', false);
     }
 
     public function test_设置页底部保存栏固定贴底(): void

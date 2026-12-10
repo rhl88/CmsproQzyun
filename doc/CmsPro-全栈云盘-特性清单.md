@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.7　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.8　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -160,3 +160,4 @@
 | 偏好记忆 | 列表 / 网格视图、排序字段与方向写入 `localStorage` |
 | 同名冲突行内处理 | 文件名下方红字「有相同文件名的文件」，右侧「重命名 / 覆盖 / 删除」图标；重命名或覆盖后原地继续上传，不打断队列 |
 | 占用状态与解除 | 有 `sys:upload_session_id` 的文件名称旁显示「上传中」；删除时自动询问「解除占用并重试删除」，用一个 token 或全部 token 释放后继续原删除 |
+| 账号 / 分享筛选下拉 | 账号管理的站点筛选、分享管理的账号筛选均用 Layui select 渲染；动态 options 写入后 `form.render('select')`，切换走 `form.on('select(...)')`，重置同步回显 |
