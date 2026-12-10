@@ -16,10 +16,14 @@ class UploadApiTest extends QzyunTestCase
 {
     protected function fakeCloud(): void
     {
-        Http::fake(function (Request $request) {
+        $uploaded = false;
+
+        Http::fake(function (Request $request) use (&$uploaded) {
             $url = $request->url();
 
             if (str_contains($url, '/api/v4/file/upload') && $request->method() === 'PUT') {
+                $uploaded = true;
+
                 return Http::response([
                     'code' => 0,
                     'data' => [
@@ -57,6 +61,10 @@ class UploadApiTest extends QzyunTestCase
             }
 
             if (str_contains($url, '/api/v4/file/info')) {
+                if (! $uploaded) {
+                    return Http::response(['code' => 404, 'msg' => 'not found', 'data' => null]);
+                }
+
                 return Http::response([
                     'code' => 0,
                     'data' => [

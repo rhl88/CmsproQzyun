@@ -19,6 +19,15 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('window.QZFiles', false);
         $response->assertSee('qz-toolbar', false);
         $response->assertSee('qzFilter', false);
+        // 1.1.0：分类视图、上传目录、直链/标签/版本/活动入口
+        $response->assertSee('qzCategory', false);
+        $response->assertSee('qzUploadDir', false);
+        $response->assertSee('data-action="direct"', false);
+        $response->assertSee('data-action="direct-manage"', false);
+        $response->assertSee('data-action="tags"', false);
+        $response->assertSee('data-action="versions"', false);
+        $response->assertSee('data-action="activities"', false);
+        $response->assertSee('qzUploadOverwrite', false);
     }
 
     public function test_账号管理页含站点筛选与表单片段(): void
