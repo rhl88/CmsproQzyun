@@ -69,6 +69,8 @@
     .qz-name.dir { color: var(--global-primary-color); font-weight: 600; }
     .qz-name .fa { width: 16px; text-align: center; }
     .qz-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
+    .qz-file-badge { flex: none; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 9px; background: #fff3e0; color: #e65100; font-size: 11px; line-height: 18px; }
+    .qz-file-badge.lock { background: #ffebee; color: #c62828; }
     .qz-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid #eee; background: #fff; }
     .qz-act { margin-right: 8px; color: var(--global-primary-color); cursor: pointer; opacity: 0; transition: opacity .15s; }
     .qz-act.danger { color: #ff5722; }

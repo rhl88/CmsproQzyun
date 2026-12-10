@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.6　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.7　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -26,7 +26,8 @@
 | 新建文件夹 / 新建文件（空、Markdown、文本模板） | 文件管理工具栏 | `POST /files/folder`、`POST /files/file`（content 走 `PUT /file/content`） |
 | 重命名 | 右键菜单 / 属性 | `POST /files/rename` |
 | 移动、复制 | 目录选择器 | `POST /files/move` |
-| 删除（软删除进回收站） | 工具栏 / 右键 | `DELETE /files` |
+| 删除（软删除进回收站） | 工具栏 / 右键 | `DELETE /files`；被上传会话占用时返回 40073 + 冲突 token |
+| 解除占用并重试删除 | 删除锁定文件时自动询问 | `DELETE /files/lock`（`tokens`）释放上传会话锁，再重试原删除；列表用「上传中」标记占用文件 |
 | 回收站列表、还原、彻底删除、清空 | 文件管理回收站视图 | `GET /files/trash`、`POST /files/restore`、`DELETE /files`、`DELETE /files/trash` |
 | 下载（单文件直链 / 多选打包） | 右键 / 工具栏 | `GET /files/url`、`GET /files/download` |
 | 预览（图片 / 视频 / 音频 / PDF / 文本） | 双击文件 | `GET /files/preview` |
@@ -80,6 +81,7 @@
 | POST | `/files/rename` | 重命名（`uri` + `new_name`） |
 | POST | `/files/move` | 移动 / 复制（`uris` + `dst` + `copy`） |
 | DELETE | `/files` | 删除（`uris`，可选 `hard`） |
+| DELETE | `/files/lock` | 解除占用（`tokens`，来自删除 40073 响应的 `data[].token`） |
 | POST | `/files/restore` | 从回收站还原 |
 | DELETE | `/files/trash` | 清空回收站 |
 | GET | `/files/url` | 直链 / 打包链接 |
@@ -95,7 +97,7 @@
 | POST | `/files/versions/current` | 设为当前版本（`uri` + `version`） |
 | DELETE | `/files/versions` | 删除历史版本（`uri` + `version`） |
 | GET | `/files/activities` | 活动记录（游标 `next_page_token`） |
-| POST | `/files/upload/init` | 建上传会话（`overwrite=1` 时先删除同名旧文件） |
+| POST | `/files/upload/init` | 建上传会话（`overwrite=1` 时带 `entity_type=version`，保留文件 ID / 直链） |
 | POST | `/files/upload/chunk` | 上传一个浏览器分片 |
 | POST | `/files/upload/complete` | 合并分片 + 回调落库 |
 | POST | `/files/upload/abort` | 取消会话 |
@@ -157,3 +159,4 @@
 | 粘贴上传 | 直接 `Ctrl+V` 粘贴截图或文件即入队（截图自动命名「截图-时间戳.png」） |
 | 偏好记忆 | 列表 / 网格视图、排序字段与方向写入 `localStorage` |
 | 同名冲突行内处理 | 文件名下方红字「有相同文件名的文件」，右侧「重命名 / 覆盖 / 删除」图标；重命名或覆盖后原地继续上传，不打断队列 |
+| 占用状态与解除 | 有 `sys:upload_session_id` 的文件名称旁显示「上传中」；删除时自动询问「解除占用并重试删除」，用一个 token 或全部 token 释放后继续原删除 |

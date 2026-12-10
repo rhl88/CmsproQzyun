@@ -252,7 +252,8 @@ class QzyunClient
             throw new QzyunException(
                 $this->translate($code, (string) ($json['msg'] ?? '')),
                 $code,
-                $response->status()
+                $response->status(),
+                is_array($json['data'] ?? null) ? $json['data'] : []
             );
         }
 
@@ -467,6 +468,18 @@ class QzyunClient
         return $this->api('DELETE', '/file', [], [
             'uris' => array_values($uris),
             'skip_soft_delete' => $hard,
+        ]);
+    }
+
+    /**
+     * 强制解除文件占用（上传会话 / 重命名 / 删除等遗留锁）。
+     *
+     * @param  string[]  $tokens  锁定冲突响应里返回的 token
+     */
+    public function unlock(array $tokens): array
+    {
+        return $this->api('DELETE', '/file/lock', [], [
+            'tokens' => array_values($tokens),
         ]);
     }
 

@@ -71,6 +71,55 @@ class FileEnhancementApiTest extends QzyunTestCase
             && $request['uris'] === ['cloudreve://my/note.md']);
     }
 
+    public function test_删除锁定文件返回token并可解除占用(): void
+    {
+        $this->actingAdmin();
+        $this->makeConnection();
+
+        Http::fake(function (Request $request) {
+            $url = $request->url();
+
+            if ($request->method() === 'DELETE' && str_contains($url, '/api/v4/file/lock')) {
+                return Http::response(['code' => 0, 'data' => []]);
+            }
+
+            if ($request->method() === 'DELETE' && str_ends_with($url, '/api/v4/file')) {
+                return Http::response([
+                    'code' => 40073,
+                    'msg' => '文件正在上传或锁定中，请稍后重试',
+                    'data' => [[
+                        'path' => 'cloudreve://my/locked.txt',
+                        'token' => 'lock-token-1',
+                        'owner' => ['application' => ['type' => 'upload']],
+                        'type' => 0,
+                    ]],
+                ]);
+            }
+
+            return Http::response(['code' => 0, 'data' => []]);
+        });
+
+        $failed = $this->deleteJson('/api/admin/cmspro/qzyun/files', [
+            'uris' => ['cloudreve://my/locked.txt'],
+            'hard' => 1,
+        ]);
+
+        $failed->assertOk()
+            ->assertJsonPath('code', 40073)
+            ->assertJsonPath('data.0.token', 'lock-token-1')
+            ->assertJsonPath('data.0.owner.application.type', 'upload');
+
+        $unlocked = $this->deleteJson('/api/admin/cmspro/qzyun/files/lock', [
+            'tokens' => ['lock-token-1'],
+        ]);
+
+        $unlocked->assertOk()->assertJsonPath('code', 0)->assertJsonPath('data.count', 1);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && str_contains($request->url(), '/api/v4/file/lock')
+            && $request['tokens'] === ['lock-token-1']);
+    }
+
     public function test_删除直链调用云盘删除接口(): void
     {
         $this->actingAdmin();

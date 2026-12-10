@@ -21,7 +21,7 @@ abstract class Controller extends BaseController
         } catch (ValidationException $e) {
             throw $e;
         } catch (QzyunException $e) {
-            return ApiResponse::error($e->bizCode() ?: 41000, $e->getMessage());
+            return ApiResponse::error($e->bizCode() ?: 41000, $e->getMessage(), $e->details() ?: null);
         } catch (\Throwable $e) {
             Log::error('全栈云盘操作失败', [
                 'app' => 'cmspro.qzyun',

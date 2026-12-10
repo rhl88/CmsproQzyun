@@ -558,6 +558,28 @@ class FileController extends Controller
         }, '删除成功');
     }
 
+    /**
+     * 强制解除文件占用：用删除失败响应里返回的锁定 token 释放上传会话等遗留锁。
+     */
+    public function unlock(Request $request)
+    {
+        $data = $request->validate([
+            'tokens' => 'required|array|min:1',
+            'tokens.*' => 'string|max:200',
+        ], [
+            'tokens.required' => '没有可解除的占用',
+        ]);
+
+        return $this->respond(function () use ($request, $data) {
+            $client = $this->client($request);
+            $tokens = array_values(array_filter(array_map('strval', $data['tokens'])));
+
+            $client->unlock($tokens);
+
+            return ['count' => count($tokens)];
+        }, '已解除占用');
+    }
+
     public function restore(Request $request)
     {
         $data = $request->validate([

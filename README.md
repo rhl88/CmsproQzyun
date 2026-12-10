@@ -4,8 +4,8 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.1.6 |
-| 文档版本 | 1.1.6 |
+| 应用版本 | 1.1.7 |
+| 文档版本 | 1.1.7 |
 | 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
@@ -31,6 +31,7 @@
 | 模拟登录、令牌刷新、40020 自动重试 | `Services/QzyunClient.php` |
 | 目录浏览（游标分页自动合并） | `QzyunClient::listFiles()` |
 | 新建目录 / 空文件、重命名、移动复制、软删除与彻底删除 | `QzyunClient` 对应方法 |
+| 上传占用标记与解除（列表「上传中」、删除时自动解锁重试） | `PresentsQzyunFiles`、`FileController::unlock`、`deleteFiles()` |
 | 回收站列表、还原、清空 | `QzyunClient::trash/restore/emptyTrash()` |
 | 直链、打包下载、缩略图中转 | `QzyunClient::urls/thumbResponse()` + `FileController` |
 | S3 分片上传（建会话 → 浏览器直传预签名分片 → 合并 → 回调落库；地址数不匹配时回退服务端中继） | `Services/UploadService.php`、`QzyunClient` |
@@ -103,7 +104,7 @@ CmsproQzyun/
 php artisan test app/Apps/CmsproQzyun/Tests
 ```
 
-当前结果：**82 项通过 / 407 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 75 项覆盖连接 CRUD 与登录回写、站点聚合与筛选、多账号隔离、文件浏览与全部文件操作接口、分片上传全流程、分享游标分页与创建取消、设置读写与方法兜底、校验契约、四个页面渲染）。
+当前结果：**83 项通过 / 434 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 76 项覆盖连接 CRUD 与登录回写、站点聚合与筛选、多账号隔离、文件浏览与全部文件操作接口、分片上传全流程、分享游标分页与创建取消、设置读写与方法兜底、校验契约、锁定 token 与解除占用、四个页面渲染）。
 
 ## 已知限制
 

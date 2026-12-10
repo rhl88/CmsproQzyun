@@ -9,8 +9,15 @@ use RuntimeException;
  */
 class QzyunException extends RuntimeException
 {
-    public function __construct(string $message, protected int $bizCode = 0, protected int $httpStatus = 0)
-    {
+    /**
+     * @param  array<int|string, mixed>  $details  云盘返回的结构化 data（如锁定冲突的 token 列表）
+     */
+    public function __construct(
+        string $message,
+        protected int $bizCode = 0,
+        protected int $httpStatus = 0,
+        protected array $details = []
+    ) {
         parent::__construct($message, $bizCode);
     }
 
@@ -22,6 +29,14 @@ class QzyunException extends RuntimeException
     public function httpStatus(): int
     {
         return $this->httpStatus;
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    public function details(): array
+    {
+        return $this->details;
     }
 
     public function isCredentialInvalid(): bool

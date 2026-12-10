@@ -659,10 +659,14 @@ window.QZFiles = (function () {
                 + '<a class="qz-act" data-action="rename" data-uri="' + esc(file.uri) + '">重命名</a>'
                 + '<a class="qz-act danger" data-action="delete" data-uri="' + esc(file.uri) + '">删除</a>';
 
+        var badge = file.uploading
+            ? '<span class="qz-file-badge lock" title="文件正在上传或被占用，删除时可解除占用">上传中</span>'
+            : '';
+
         return '<tr data-uri="' + esc(file.uri) + '" class="' + (S.selected[file.uri] ? 'selected' : '') + '">'
             + '<td><input type="checkbox" class="qz-check qz-row-check" data-uri="' + esc(file.uri) + '"' + checked + ' aria-label="选择文件"></td>'
             + '<td><div class="qz-name ' + (file.is_dir ? 'dir' : '') + '" data-uri="' + esc(file.uri) + '">' + icon
-            + '<span class="qz-name-text" title="' + esc(file.name) + '">' + esc(file.name) + '</span></div></td>'
+            + '<span class="qz-name-text" title="' + esc(file.name) + '">' + esc(file.name) + '</span>' + badge + '</div></td>'
             + '<td class="qz-col-size">' + (file.is_dir ? '-' : sizeText(file.size)) + '</td>'
             + '<td class="qz-col-time"><span title="' + esc(file.updated_at || '') + '">' + esc(relTime(file.updated_at).text) + '</span></td>'
             + '<td class="qz-col-actions">' + actions + '</td>'
@@ -673,9 +677,12 @@ window.QZFiles = (function () {
         var thumb = (CFG.thumb && file.thumb && file.preview_kind === 'image')
             ? '<img loading="lazy" src="' + thumbUrl(file) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
             : '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>';
+        var badge = file.uploading
+            ? '<span class="qz-file-badge lock" title="文件正在上传或被占用，删除时可解除占用">上传中</span>'
+            : '';
         return '<div class="qz-card ' + (file.is_dir ? 'dir' : '') + (S.selected[file.uri] ? ' selected' : '') + '" data-uri="' + esc(file.uri) + '">'
             + '<div class="qz-card-thumb">' + thumb + '</div>'
-            + '<div class="qz-card-name" title="' + esc(file.name) + '">' + esc(file.name) + '</div>'
+            + '<div class="qz-card-name" title="' + esc(file.name) + '">' + esc(file.name) + badge + '</div>'
             + '</div>';
     }
 
@@ -922,32 +929,77 @@ window.QZFiles = (function () {
         });
     }
 
-    function deleteFiles(files, hard) {
+    // 锁定冲突（40073）：从云盘返回的 details 里取 token，解除占用后重试删除
+    function lockConflictTokens(res) {
+        if (!res || Number(res.code) !== 40073) { return []; }
+        var data = res.data;
+        var list = Array.isArray(data) ? data : (data && Array.isArray(data.conflicts) ? data.conflicts : []);
+        if (data && Array.isArray(data.tokens) && data.tokens.length) { return data.tokens.filter(Boolean); }
+        return list.map(function (item) { return item && item.token; }).filter(Boolean);
+    }
+
+    function handleLockConflict(res, files, hard, retried) {
+        var tokens = lockConflictTokens(res);
+        if (!tokens.length) { return false; }
+        if (retried) {
+            qzToast('解除占用后仍无法删除，请稍后重试');
+            return true;
+        }
+        var tip = '选中的 ' + files.length + ' 个文件正在上传或被占用。解除占用并重试删除吗？';
+        layer.confirm(tip, { icon: 3, title: '解除占用', shade: [0.5, '#000'], shadeClose: 0 }, function (index) {
+            layer.close(index);
+            api('DELETE', '/files/lock', { connection_id: S.connectionId, tokens: tokens }, { quiet: true }).then(function () {
+                qzToast('已解除占用，正在重试删除');
+                deleteFiles(files, hard, true);
+            }).catch(function (e) {
+                qzToast('解除占用失败：' + ((e && e.message) || '网络错误'));
+            });
+        });
+        return true;
+    }
+
+    function deleteFiles(files, hard, retried) {
         if (!files.length || !assertPerm()) { return; }
         var uris = files.map(function (f) { return f.uri; });
         var connectionId = S.connectionId;
 
         if (hard) {
-            layer.confirm('确定彻底删除选中的 ' + files.length + ' 项吗？该操作不可恢复。', { icon: 3, title: '删除确认', shade: [0.5, '#000'], shadeClose: 0 }, function (index) {
-                layer.close(index);
-                api('DELETE', '/files', { connection_id: connectionId, uris: uris, hard: 1 }).then(function () {
+            var doHardDelete = function () {
+                api('DELETE', '/files', { connection_id: connectionId, uris: uris, hard: 1 }, { quiet: true }).then(function () {
                     invalidateLists();
                     qzToast('已彻底删除');
                     browse(S.uri, { force: true, silent: true });
-                }).catch(function () {});
+                }).catch(function (res) {
+                    if (handleLockConflict(res, files, hard, retried)) { return; }
+                    qzToast('删除失败：' + ((res && res.message) || '网络错误'));
+                });
+            };
+            if (retried) { doHardDelete(); return; }
+            layer.confirm('确定彻底删除选中的 ' + files.length + ' 项吗？该操作不可恢复。', { icon: 3, title: '删除确认', shade: [0.5, '#000'], shadeClose: 0 }, function (index) {
+                layer.close(index);
+                doHardDelete();
             });
             return;
         }
 
         // 软删除：先移除再请求，失败回滚；成功给 6 秒“撤销”
+        // 标记为「上传中」的文件可能被锁，先不乐观移除，等删除成功再移除，避免行闪烁
+        var mayLock = files.some(function (f) { return !!f.uploading; });
         var snapshotFiles = S.files.slice();
         var snapshotSelected = $.extend({}, S.selected);
-        S.files = S.files.filter(function (f) { return uris.indexOf(f.uri) < 0; });
-        S.selected = {};
-        renderRows();
+        if (!mayLock) {
+            S.files = S.files.filter(function (f) { return uris.indexOf(f.uri) < 0; });
+            S.selected = {};
+            renderRows();
+        }
         invalidateLists();
 
         api('DELETE', '/files', { connection_id: connectionId, uris: uris, hard: 0 }, { silent: true, quiet: true }).then(function () {
+            if (mayLock) {
+                S.files = S.files.filter(function (f) { return uris.indexOf(f.uri) < 0; });
+                S.selected = {};
+                renderRows();
+            }
             qzToast('已删除 ' + uris.length + ' 项', '撤销', function () {
                 api('POST', '/files/restore', { connection_id: connectionId, uris: uris }, { quiet: true }).then(function () {
                     invalidateLists();
@@ -961,10 +1013,13 @@ window.QZFiles = (function () {
                 if (S.connectionId === connectionId) { browse(S.uri, { force: true, silent: true }); }
             }, 1200);
         }).catch(function (res) {
-            S.files = snapshotFiles;
-            S.selected = snapshotSelected;
-            renderRows();
+            if (!mayLock) {
+                S.files = snapshotFiles;
+                S.selected = snapshotSelected;
+                renderRows();
+            }
             invalidateLists();
+            if (handleLockConflict(res, files, hard, retried)) { return; }
             qzToast('删除失败：' + ((res && res.message) || '网络错误'));
         });
     }

@@ -25,6 +25,7 @@ Route::middleware([
     Route::post('/files/rename', [FileController::class, 'rename']);
     Route::post('/files/move', [FileController::class, 'move']);
     Route::delete('/files', [FileController::class, 'destroy']);
+    Route::delete('/files/lock', [FileController::class, 'unlock']);
     Route::delete('/files/trash', [FileController::class, 'emptyTrash']);
     Route::post('/files/restore', [FileController::class, 'restore']);
     Route::get('/files/url', [FileController::class, 'url']);

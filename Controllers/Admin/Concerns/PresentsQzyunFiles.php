@@ -37,6 +37,7 @@ trait PresentsQzyunFiles
             'created_at' => $this->timeText(isset($file['created_at']) ? (string) $file['created_at'] : null),
             'updated_at' => $this->timeText(isset($file['updated_at']) ? (string) $file['updated_at'] : null),
             'metadata' => $metadata,
+            'uploading' => isset($metadata['sys:upload_session_id']),
             'owned' => (bool) ($file['owned'] ?? true),
             'capability' => (string) ($file['capability'] ?? ''),
             'primary_entity' => (string) ($file['primary_entity'] ?? ''),
