@@ -129,6 +129,13 @@
     .qz-up-state.ok { color: #16b777; }
     .qz-up-x { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #bbb; font-size: 16px; line-height: 20px; cursor: pointer; }
     .qz-up-x:hover { color: #ff5722; }
+    /* 同名冲突：文件名下小字说明 + 右侧三个操作图标 */
+    .qz-up-item.conflict .qz-up-bar i { background: #f7b500; }
+    .qz-up-sub { margin-top: 4px; font-size: 12px; line-height: 16px; color: #f56c6c; }
+    .qz-up-fix { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+    .qz-up-fix-btn { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: #8a8a8a; font-size: 13px; line-height: 24px; border-radius: 4px; cursor: pointer; }
+    .qz-up-fix-btn:hover { background: whitesmoke; color: var(--global-primary-color); }
+    .qz-up-fix-btn.danger:hover { color: #ff5722; }
     .qz-up-bar { height: 3px; margin-top: 8px; background: #f2f2f2; border-radius: 2px; overflow: hidden; }
     .qz-up-bar i { display: block; height: 100%; width: 0; background: var(--global-primary-color); transition: width .2s linear; }
     .qz-up-item.ok .qz-up-bar i { background: #16b777; }

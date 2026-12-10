@@ -1309,16 +1309,17 @@ window.QZFiles = (function () {
     }
 
     function upHead() {
-        var active = 0, failed = 0, total = 0, loaded = 0;
+        var active = 0, failed = 0, total = 0, loaded = 0, conflict = 0;
         U.items.forEach(function (item) {
             if (item.status === 'pending' || item.status === 'running' || item.status === 'merging') { active++; }
             if (item.status === 'error') { failed++; }
-            if (item.status !== 'error' && item.status !== 'canceled') {
+            if (item.status === 'conflict') { conflict++; }
+            if (item.status !== 'error' && item.status !== 'canceled' && item.status !== 'conflict') {
                 total += item.size;
                 loaded += item.loaded;
             }
         });
-        $('#qzUpCount').text(active ? active + ' 个进行中' : (failed ? failed + ' 个失败' : ''));
+        $('#qzUpCount').text(active ? active + ' 个进行中' : (conflict ? conflict + ' 项待处理' : (failed ? failed + ' 个失败' : '')));
 
         var badge = $('#qzUpBadge');
         if (active) { badge.text(active > 99 ? '99+' : active).show(); } else { badge.hide(); }
@@ -1347,16 +1348,26 @@ window.QZFiles = (function () {
         if (item.status === 'merging') { return '合并分片…'; }
         if (item.status === 'done') { return '已上传'; }
         if (item.status === 'canceled') { return '已取消'; }
+        if (item.status === 'conflict') { return ''; }
         return item.error || '上传失败';
     }
 
     function upRowHtml(item) {
-        var cls = item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : '');
+        var conflict = item.status === 'conflict';
+        var cls = item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : (conflict ? ' conflict' : ''));
         var stateCls = item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : '');
+        var actions = conflict
+            ? '<span class="qz-up-fix">'
+                + '<button type="button" class="qz-up-fix-btn" data-fix="rename" title="重命名" aria-label="重命名"><i class="fa fa-pencil" aria-hidden="true"></i></button>'
+                + '<button type="button" class="qz-up-fix-btn" data-fix="overwrite" title="覆盖" aria-label="覆盖"><i class="fa fa-refresh" aria-hidden="true"></i></button>'
+                + '<button type="button" class="qz-up-fix-btn danger" data-fix="remove" title="删除" aria-label="删除"><i class="fa fa-trash" aria-hidden="true"></i></button>'
+                + '</span>'
+            : '<button type="button" class="qz-up-x" title="' + (item.status === 'running' || item.status === 'merging' || item.status === 'pending' ? '取消' : '移除') + '" aria-label="移除">&#10005;</button>';
         return '<div class="qz-up-item' + cls + '" data-id="' + item.id + '">'
             + '<div class="qz-up-line"><span class="qz-up-name" title="' + esc(item.name) + (item.targetFolder ? ' → ' + esc(item.targetFolder) : '') + '">' + esc(item.name) + '</span>'
             + '<span class="qz-up-state' + stateCls + '">' + esc(upStateText(item)) + '</span>'
-            + '<button type="button" class="qz-up-x" title="' + (item.status === 'running' || item.status === 'merging' || item.status === 'pending' ? '取消' : '移除') + '" aria-label="移除">&#10005;</button></div>'
+            + actions + '</div>'
+            + (conflict ? '<div class="qz-up-sub">有相同文件名的文件</div>' : '')
             + '<div class="qz-up-bar"><i style="width:' + (item.status === 'done' ? 100 : item.progress) + '%;"></i></div>'
             + '</div>';
     }
@@ -1379,6 +1390,12 @@ window.QZFiles = (function () {
     function upUpdateRow(item) {
         var row = upRow(item);
         if (!row.length) { return; }
+        // 冲突态与其他状态切换时整行重绘，保证小字提示与操作图标同步出现 / 消失
+        if (item.status === 'conflict' || row.hasClass('conflict')) {
+            row.replaceWith(upRowHtml(item));
+            upHead();
+            return;
+        }
         var cls = 'qz-up-item' + (item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : ''));
         row.attr('class', cls);
         row.find('.qz-up-bar i').css('width', (item.status === 'done' ? 100 : item.progress) + '%');
@@ -1463,6 +1480,20 @@ window.QZFiles = (function () {
         upPump();
     }
 
+    // 同名冲突：不弹错、不中断，行内给「重命名 / 覆盖 / 删除」三个操作
+    function upConflict(item) {
+        item.status = 'conflict';
+        item.error = '有相同文件名的文件';
+        item.progress = 0;
+        item.loaded = 0;
+        item.xhr = null;
+        U.running = Math.max(0, U.running - 1);
+        var row = upRow(item);
+        if (row.length) { row.replaceWith(upRowHtml(item)); } else { upRenderAll(); }
+        upHead();
+        upPump();
+    }
+
     function upFinish(item) {
         if (item.status === 'canceled') { return; }
         item.status = 'done';
@@ -1494,11 +1525,11 @@ window.QZFiles = (function () {
             api('POST', '/files/upload/init', {
                 connection_id: item.targetConnectionId,
                 uri: targetUri,
-                name: item.file.name,
+                name: item.uploadName || item.file.name,
                 size: item.size,
                 mime: item.file.type || 'application/octet-stream',
                 last_modified: item.file.lastModified || Date.now(),
-                overwrite: U.overwrite ? 1 : 0
+                overwrite: (U.overwrite || item.forceOverwrite) ? 1 : 0
             }, { silent: true, quiet: true }).then(function (data) {
                 if (item.canceled) { return; }
                 if (data.instant) { upFinish(item); return; }
@@ -1512,6 +1543,10 @@ window.QZFiles = (function () {
                     upRelay(item, data);
                 }
             }).catch(function (res) {
+                if (res && (Number(res.code) === 40901 || /同名文件已存在/.test(String(res.message || '')))) {
+                    upConflict(item);
+                    return;
+                }
                 upFail(item, (res && res.message) || '无法创建上传会话');
             });
         }, function () {
@@ -2021,6 +2056,37 @@ window.QZFiles = (function () {
             var item = null;
             U.items.forEach(function (x) { if (x.id === id) { item = x; } });
             if (item) { upCancel(item); }
+        });
+        // 同名冲突行：重命名 / 覆盖 / 删除
+        $('#qzUpList').on('click', '.qz-up-fix-btn', function (e) {
+            e.stopPropagation();
+            var id = parseInt($(this).closest('.qz-up-item').data('id'), 10);
+            var item = null;
+            U.items.forEach(function (x) { if (x.id === id) { item = x; } });
+            if (!item) { return; }
+            var act = $(this).attr('data-fix');
+            if (act === 'remove') { upCancel(item); return; }
+            if (act === 'overwrite') {
+                item.forceOverwrite = true;
+                item.status = 'pending';
+                item.error = '';
+                upUpdateRow(item);
+                upPump();
+                return;
+            }
+            if (act === 'rename') {
+                layer.prompt({ title: '输入新的文件名', value: item.uploadName || item.file.name, formType: 0 }, function (value, index) {
+                    var name = String(value || '').trim();
+                    if (!name) { return; }
+                    item.uploadName = name;
+                    item.name = name;
+                    item.status = 'pending';
+                    item.error = '';
+                    upUpdateRow(item);
+                    upPump();
+                    layer.close(index);
+                });
+            }
         });
         $('#qzFileInput').on('change', function () {
             upEnqueue(this.files);

@@ -100,5 +100,8 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('qzTreeBody', false);
         $response->assertSee('history.pushState', false);
         $response->assertSee("'popstate'", false);
+        // 同名冲突行内处理：小字说明 + 重命名 / 覆盖 / 删除
+        $response->assertSee('qz-up-fix', false);
+        $response->assertSee('有相同文件名的文件', false);
     }
 }

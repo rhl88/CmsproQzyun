@@ -20,6 +20,12 @@ class UploadService
 
     protected const CACHE_TTL = 86400;
 
+    /** 同名文件冲突：前端据此在队列行内给出「重命名 / 覆盖 / 删除」操作。 */
+    public const CODE_FILE_CONFLICT = 40901;
+
+    /** 同名目录冲突：目录不能覆盖。 */
+    public const CODE_DIR_CONFLICT = 40902;
+
     public function __construct(
         protected ConnectionService $connections,
         protected SettingService $settings,
@@ -59,11 +65,11 @@ class UploadService
 
         if ($existing) {
             if (((int) ($existing['type'] ?? 0)) === 1) {
-                throw new QzyunException('同名目录已存在，请更换文件名或删除目录后重试');
+                throw new QzyunException('同名目录已存在，请更换文件名或删除目录后重试', self::CODE_DIR_CONFLICT);
             }
 
             if (! $overwrite) {
-                throw new QzyunException('同名文件已存在，请勾选「覆盖已有文件」后重试');
+                throw new QzyunException('同名文件已存在', self::CODE_FILE_CONFLICT);
             }
 
             $client->delete([$uri]);

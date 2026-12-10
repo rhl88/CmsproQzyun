@@ -234,7 +234,7 @@ class FileEnhancementApiTest extends QzyunTestCase
         ]);
 
         $response->assertOk();
-        $this->assertNotSame(0, $response->json('code'));
+        $this->assertSame(40901, $response->json('code'));
         $this->assertStringContainsString('同名文件已存在', (string) $response->json('message'));
     }
 

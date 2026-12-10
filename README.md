@@ -36,6 +36,7 @@
 | S3 分片上传（建会话 → 浏览器直传预签名分片 → 合并 → 回调落库；地址数不匹配时回退服务端中继） | `Services/UploadService.php`、`QzyunClient` |
 | 上传建会话重试（cURL 52 空响应自动重试 + 浏览器 UA / Origin / Referer） | `QzyunClient::createUploadSession()`、`browserHeaders()` |
 | 拖拽上传与右下角上传队列（进度、速度、并行 1–3、取消、重试、覆盖开关、隐藏/清除已完成） | `Views/Admin/files/script.blade.php` 上传段 |
+| 同名冲突行内处理（红字说明 + 重命名 / 覆盖 / 删除三图标，不打断队列） | `upConflict()`、`upRowHtml()` |
 | 左侧文件夹树（懒加载、随路径展开、点击直达） | `Views/Admin/files/script.blade.php` 树段 |
 | 地址栏路径记忆（刷新 / 前进 / 后退还原目录） | `syncHash()` + `popstate` 监听 |
 | 无遮罩加载（顶部进度条 + 骨架屏 + 列表缓存 + 乐观更新） | `browse()`、`api()`、`applyList()` |

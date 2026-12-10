@@ -30,7 +30,7 @@
 | 分片上传（浏览器直传对象存储） | 上传按钮 / 拖拽到页面任意位置 | `POST /files/upload/init|complete|abort`（直传分片由浏览器 PUT，后台只收 ETag 合并；地址数不匹配时回退 `chunk` 中继） |
 | 上传队列（右下角面板：进度 / 速度 / 并行 / 取消 / 重试） | 上传后自动浮出 | 纯前端队列，调用上述上传接口 |
 | 目录上传（按相对路径自动建目录） | 「上传目录」按钮 / 拖入文件夹 | `POST /files/folder/ensure` + 分片上传 |
-| 覆盖上传（同名文件先移入回收站） | 上传队列 ⋯「覆盖已有文件」 | `POST /files/upload/init` 的 `overwrite`，内部 `DELETE /file` |
+| 覆盖上传（同名文件先移入回收站） | 上传队列 ⋯「覆盖已有文件」 | `POST /files/upload/init` 的 `overwrite`，内部 `DELETE /file`；未勾选时行内给「重命名 / 覆盖 / 删除」三操作（错误码 40901） |
 | 获取直链（显示文件名 / 强制下载 / 复制） | 右键「获取直链」 | `POST /files/direct-links`（`PUT /file/source`） |
 | 管理直链（列表、访问次数、复制、删除） | 右键「管理直链」 | `GET /files/direct-links`、`DELETE /files/direct-links/{id}` |
 | 标签（多标签、颜色、清除） | 右键「标签」 | `POST /files/metadata`（`tag:<名称>` 元数据） |
@@ -148,4 +148,5 @@
 | 快捷键 | `Ctrl+A` 全选、`Delete` 删除、`F2` 重命名、`Esc` 取消选择 / 关闭菜单 |
 | 粘贴上传 | 直接 `Ctrl+V` 粘贴截图或文件即入队（截图自动命名「截图-时间戳.png」） |
 | 偏好记忆 | 列表 / 网格视图、排序字段与方向写入 `localStorage` |
+| 同名冲突行内处理 | 文件名下方红字「有相同文件名的文件」，右侧「重命名 / 覆盖 / 删除」图标；重命名或覆盖后原地继续上传，不打断队列 |
 
