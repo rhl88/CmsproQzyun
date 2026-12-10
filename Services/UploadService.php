@@ -33,7 +33,7 @@ class UploadService
      *
      * @throws QzyunException
      */
-    public function init(int $connectionId, string $parentUri, string $name, int $size, string $mime, ?int $lastModified = null): array
+    public function init(int $connectionId, string $parentUri, string $name, int $size, string $mime, ?int $lastModified = null, bool $overwrite = false): array
     {
         $name = trim($name);
         if ($name === '') {
@@ -47,6 +47,27 @@ class UploadService
 
         $client = $this->connections->client($connectionId);
         $uri = QzyunClient::childUri($parentUri, $name);
+
+        // 同名冲突：云盘建会话阶段会直接拒绝，这里先判定，
+        // 勾选覆盖时删除旧文件（进回收站，可还原）后再建会话，与网页端「覆盖已有文件」一致。
+        $existing = null;
+        try {
+            $existing = $client->info($uri);
+        } catch (\Throwable) {
+            // 不存在即可正常创建
+        }
+
+        if ($existing) {
+            if (((int) ($existing['type'] ?? 0)) === 1) {
+                throw new QzyunException('同名目录已存在，请更换文件名或删除目录后重试');
+            }
+
+            if (! $overwrite) {
+                throw new QzyunException('同名文件已存在，请勾选「覆盖已有文件」后重试');
+            }
+
+            $client->delete([$uri]);
+        }
 
         // 空文件直接建 0 字节文件，S3 分片不接受 0 字节分片
         if ($size === 0) {

@@ -399,6 +399,25 @@ class QzyunClient
         ]);
     }
 
+    /**
+     * 幂等建目录：已存在则直接返回目录信息（上传目录时逐级补齐路径）。
+     */
+    public function ensureFolder(string $uri): array
+    {
+        try {
+            return $this->api('GET', '/file/info', ['uri' => $uri]);
+        } catch (QzyunException) {
+            // 不存在（或不可读）时尝试创建
+        }
+
+        try {
+            return $this->createFolder($uri);
+        } catch (QzyunException) {
+            // 并发创建或名称冲突时再取一次
+            return $this->api('GET', '/file/info', ['uri' => $uri]);
+        }
+    }
+
     public function rename(string $uri, string $newName): array
     {
         return $this->api('POST', '/file/rename', [], [
@@ -613,6 +632,136 @@ class QzyunClient
             'id' => $sessionId,
             'uri' => $uri,
         ]);
+    }
+
+    /* ------------------------------------------------------------------
+     | 直链（/f/{id} 永久链接）
+     * ------------------------------------------------------------------ */
+
+    /**
+     * 创建或取回文件直链。
+     *
+     * @param  string[]  $uris
+     * @return array<int, array{link: string, file_url: string}>
+     */
+    public function directLinks(array $uris): array
+    {
+        $data = $this->apiRaw('PUT', '/file/source', [], ['uris' => array_values($uris)]);
+
+        if (! is_array($data)) {
+            return [];
+        }
+
+        return array_values(array_filter($data, static fn ($item) => is_array($item)));
+    }
+
+    public function deleteDirectLink(string $id): array
+    {
+        return $this->api('DELETE', '/file/source/'.rawurlencode($id));
+    }
+
+    /* ------------------------------------------------------------------
+     | 元数据、版本、活动
+     * ------------------------------------------------------------------ */
+
+    /**
+     * 批量修改文件元数据（标签 / 自定义图标 / 重置缩略图均走这里）。
+     *
+     * @param  string[]  $uris
+     * @param  array<int, array{key: string, value?: string, remove?: bool}>  $patches
+     */
+    public function patchMetadata(array $uris, array $patches): array
+    {
+        return $this->api('PATCH', '/file/metadata', [], [
+            'uris' => array_values($uris),
+            'patches' => array_values($patches),
+        ]);
+    }
+
+    /**
+     * 文件版本与直链明细（/file/info?extended=true）。
+     */
+    public function extendedInfo(string $uri, int $pageSize = 100, ?string $nextPageToken = null): array
+    {
+        $query = ['uri' => $uri, 'extended' => 'true', 'page_size' => max(10, min(200, $pageSize))];
+        if (filled($nextPageToken)) {
+            $query['next_page_token'] = $nextPageToken;
+        }
+
+        return $this->api('GET', '/file/info', $query);
+    }
+
+    public function setCurrentVersion(string $uri, string $version): array
+    {
+        return $this->api('POST', '/file/version/current', [], [
+            'uri' => $uri,
+            'version' => $version,
+        ]);
+    }
+
+    public function deleteVersion(string $uri, string $version): array
+    {
+        return $this->api('DELETE', '/file/version', [], [
+            'uri' => $uri,
+            'version' => $version,
+        ]);
+    }
+
+    /**
+     * 文件活动记录（游标分页）。
+     */
+    public function activities(string $uri, int $pageSize = 20, ?string $nextPageToken = null): array
+    {
+        $query = [
+            'uri' => $uri,
+            'page_size' => max(10, min(100, $pageSize)),
+            'order_direction' => 'desc',
+        ];
+        if (filled($nextPageToken)) {
+            $query['next_page_token'] = $nextPageToken;
+        }
+
+        return $this->api('GET', '/file/activities', $query);
+    }
+
+    /**
+     * 在线写入文件内容（新建模板文件用），body 为原始字节流。
+     */
+    public function putContent(string $uri, string $content, ?string $previous = null): array
+    {
+        $this->ensureToken();
+
+        $query = ['uri' => $uri];
+        if (filled($previous)) {
+            $query['previous'] = $previous;
+        }
+
+        $response = Http::acceptJson()
+            ->timeout($this->timeout)
+            ->connectTimeout(10)
+            ->withToken((string) $this->accessToken)
+            ->withHeaders(['Content-Type' => 'application/octet-stream'])
+            ->withBody($content, 'application/octet-stream')
+            ->put($this->baseUrl().'/api/v4/file/content?'.http_build_query($query));
+
+        $json = json_decode($response->body(), true);
+        $code = is_array($json) && array_key_exists('code', $json) ? (int) $json['code'] : null;
+
+        if ($code === 0) {
+            return is_array($json['data'] ?? null) ? $json['data'] : [];
+        }
+
+        if ($code === self::CODE_CREDENTIAL_INVALID || $response->status() === 401) {
+            $this->refresh();
+
+            return $this->putContent($uri, $content, $previous);
+        }
+
+        if ($code !== null) {
+            throw new QzyunException($this->translate($code, (string) ($json['msg'] ?? '')), $code, $response->status());
+        }
+
+        throw new QzyunException('写入文件内容失败（HTTP '.$response->status().'）', 0, $response->status());
     }
 
     /**

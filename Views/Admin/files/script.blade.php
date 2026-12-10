@@ -22,6 +22,7 @@ window.QZFiles = (function () {
         selected: {},
         sort: 'name',
         sortDir: 'asc',
+        category: '',
         picker: { mode: 'move', uri: 'cloudreve://my' },
         conns: [],
         uploading: false,
@@ -162,6 +163,7 @@ window.QZFiles = (function () {
             : api('GET', '/files', {
                 connection_id: S.connectionId,
                 uri: uri,
+                category: S.category,
                 order_by: S.sort,
                 order_direction: S.sortDir
             });
@@ -183,7 +185,9 @@ window.QZFiles = (function () {
 
     function syncTrashMode() {
         var isTrash = S.trash;
-        $('#qzUpload, #qzNewFolder, #qzNewFile').toggle(!isTrash);
+        $('#qzUpload, #qzNewFolder, #qzNewFile, #qzUploadDir').toggle(!isTrash);
+        $('#qzCategory').prop('disabled', isTrash).val(isTrash ? '' : S.category);
+        if (isTrash) { S.category = ''; }
         $('#qzTrashBtn').html(isTrash
             ? '<i class="fa fa-home" aria-hidden="true"></i> 返回文件'
             : '<i class="fa fa-trash-o" aria-hidden="true"></i> 回收站');
@@ -384,14 +388,47 @@ window.QZFiles = (function () {
 
     function createFile() {
         if (!assertPerm()) { return; }
-        layer.prompt({ title: '新建文件', formType: 0, shade: [0.5, '#000'], shadeClose: 0 }, function (value, index) {
-            var name = $.trim(value || '');
-            if (!name) { return; }
-            api('POST', '/files/file', { connection_id: S.connectionId, uri: S.uri, name: name }).then(function () {
-                layer.close(index);
-                layer.msg('文件已创建', { icon: 1 });
-                browse(S.uri);
-            }).catch(function () {});
+        var html = '<div style="padding:15px;">'
+            + '<div class="layui-form-item"><label class="layui-form-label">文件名</label><div class="layui-input-block">'
+            + '<input type="text" class="layui-input" id="qzNewFileName" placeholder="例如 说明.md" autocomplete="off"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">模板</label><div class="layui-input-block">'
+            + '<select class="layui-input" id="qzNewFileTpl">'
+            + '<option value="">空文件</option>'
+            + '<option value="markdown">Markdown 文档</option>'
+            + '<option value="text">文本文件</option>'
+            + '</select></div></div>'
+            + '<div style="padding-left:110px;color:#999;font-size:12px;">Markdown 会写入一级标题，文本模板为空内容。</div>'
+            + '</div>';
+
+        layer.open({
+            type: 1,
+            title: '新建文件',
+            area: ['520px', '300px'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
+            content: html,
+            btn: ['创建', '取消'],
+            yes: function (index) {
+                var name = $.trim($('#qzNewFileName').val() || '');
+                if (!name) { layer.msg('请填写文件名', { icon: 2 }); return false; }
+                var tpl = $('#qzNewFileTpl').val();
+                var content = '';
+                if (tpl === 'markdown') {
+                    content = '# ' + name.replace(/\.md$/i, '') + '\n\n';
+                }
+                api('POST', '/files/file', {
+                    connection_id: S.connectionId,
+                    uri: S.uri,
+                    name: name,
+                    content: content
+                }).then(function () {
+                    layer.close(index);
+                    layer.msg('文件已创建', { icon: 1 });
+                    browse(S.uri);
+                }).catch(function () {});
+                return false;
+            }
         });
     }
 
@@ -533,6 +570,321 @@ window.QZFiles = (function () {
         layer.msg('已复制', { icon: 1 });
     }
 
+    /* ---------------- 直链 / 标签 / 图标 / 版本 / 活动 ---------------- */
+
+    function copyText(text) {
+        if (!text) { return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { layer.msg('已复制', { icon: 1 }); });
+            return;
+        }
+        var input = document.createElement('textarea');
+        input.value = text;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        layer.msg('已复制', { icon: 1 });
+    }
+
+    // 网页端口径：/f/{id}/{name}；强制下载为 /f/d/{id}/{name}，显示文件名为关闭时去掉末尾名称
+    function directUrl(raw, showName, forceDownload) {
+        var idx = String(raw || '').indexOf('/f/');
+        if (idx < 0) { return raw || ''; }
+        var prefix = raw.substring(0, idx) + '/f/';
+        var rest = raw.substring(idx + 3);
+        var parts = rest.split('/');
+        var id = parts.shift() || '';
+        var name = parts.join('/');
+        var url = prefix + (forceDownload ? 'd/' : '') + id;
+        if (showName && name) { url += '/' + name; }
+        return url;
+    }
+
+    function openDirect(file) {
+        if (!file || file.is_dir) { return; }
+        if (!hasPerm('cmspro.qzyun.share')) { layer.msg('无直链权限', { icon: 2 }); return; }
+        api('POST', '/files/direct-links', { connection_id: S.connectionId, uri: file.uri }).then(function (data) {
+            var links = data.links || [];
+            if (!links.length) { layer.msg('云盘未返回直链', { icon: 2 }); return; }
+            renderDirectBox(links[0].url, file.name);
+            layer.open({
+                type: 1,
+                title: '获取直链',
+                area: ['600px', '300px'],
+                shade: [0.5, '#000'],
+                shadeClose: 0,
+                closeBtn: 1,
+                content: $('#qzDirectBox'),
+                btn: ['复制链接', '关闭'],
+                yes: function () {
+                    copyText($('#qzDirectUrl').val());
+                    return false;
+                },
+                success: function () { $('#qzDirectBox').show(); },
+                end: function () { $('#qzDirectBox').hide(); }
+            });
+        }).catch(function () {});
+    }
+
+    function renderDirectBox(raw, name) {
+        $('#qzDirectBox').html('<div class="qz-direct-row">'
+            + '<input type="text" id="qzDirectUrl" readonly>'
+            + '<button type="button" class="layui-btn layui-btn-sm" id="qzDirectCopy">复制</button>'
+            + '</div>'
+            + '<div class="qz-direct-opts">'
+            + '<label><input type="checkbox" id="qzDirectName" checked> 显示文件名</label>'
+            + '<label><input type="checkbox" id="qzDirectDownload"> 强制下载</label>'
+            + '</div>'
+            + '<p style="margin-top:14px;color:#999;font-size:12px;">链接为永久直链，删除文件后立即失效；可在「管理直链」中查看访问次数。</p>');
+        var base = raw;
+        function sync() {
+            $('#qzDirectUrl').val(directUrl(base, $('#qzDirectName').prop('checked'), $('#qzDirectDownload').prop('checked')));
+        }
+        $('#qzDirectName, #qzDirectDownload').on('change', sync);
+        $('#qzDirectCopy').on('click', function () { copyText($('#qzDirectUrl').val()); });
+        sync();
+        $('#qzDirectUrl').attr('title', name || '');
+    }
+
+    function openDirectManage(file) {
+        if (!file || file.is_dir) { return; }
+        if (!hasPerm('cmspro.qzyun.share')) { layer.msg('无直链权限', { icon: 2 }); return; }
+        loadDirectLinks(file);
+        layer.open({
+            type: 1,
+            title: '管理直链',
+            area: ['720px', '460px'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
+            content: $('#qzLinkBox'),
+            btn: ['关闭'],
+            success: function () { $('#qzLinkBox').show(); },
+            end: function () { $('#qzLinkBox').hide(); }
+        });
+    }
+
+    function loadDirectLinks(file) {
+        api('GET', '/files/direct-links', { connection_id: S.connectionId, uri: file.uri }).then(function (data) {
+            var links = data.links || [];
+            var html = '<div class="qz-direct-row" style="margin-bottom:10px;">'
+                + '<button type="button" class="layui-btn layui-btn-sm" id="qzLinkCreate">生成直链</button>'
+                + '<span style="color:#999;font-size:12px;">共 ' + links.length + ' 条</span>'
+                + '</div>';
+
+            if (!links.length) {
+                html += '<div style="padding:30px 0;text-align:center;color:#999;font-size:12px;">还没有直链，点击「生成直链」创建</div>';
+            } else {
+                html += '<table class="qz-link-table"><thead><tr><th>链接</th><th style="width:80px;">访问</th><th style="width:150px;">创建时间</th><th style="width:90px;">操作</th></tr></thead><tbody>';
+                links.forEach(function (link) {
+                    html += '<tr data-id="' + esc(link.id) + '"><td>' + esc(link.url) + '</td><td>' + (link.downloaded || 0) + '</td><td>' + esc(link.created_at) + '</td>'
+                        + '<td><a class="qz-mini" data-link-action="copy">复制</a><a class="qz-mini danger" data-link-action="delete">删除</a></td></tr>';
+                });
+                html += '</tbody></table>';
+            }
+
+            $('#qzLinkBox').html(html).data('file', file);
+            $('#qzLinkCreate').on('click', function () {
+                api('POST', '/files/direct-links', { connection_id: S.connectionId, uri: file.uri }).then(function () { loadDirectLinks(file); layer.msg('直链已生成', { icon: 1 }); }).catch(function () {});
+            });
+            $('#qzLinkBox').off('click', '[data-link-action]').on('click', '[data-link-action]', function () {
+                var row = $(this).closest('tr');
+                var id = row.data('id');
+                var action = $(this).data('link-action');
+                if (action === 'copy') { copyText(row.find('td').first().text()); return; }
+                layer.confirm('确定删除该直链吗？删除后原链接立即失效。', { icon: 3, title: '删除直链' }, function (index) {
+                    api('DELETE', '/files/direct-links/' + encodeURIComponent(id), { connection_id: S.connectionId }).then(function () {
+                        layer.close(index);
+                        loadDirectLinks(file);
+                    }).catch(function () {});
+                });
+            });
+        }).catch(function () {});
+    }
+
+    function tagsOf(file) {
+        var tags = [];
+        var metadata = file.metadata || {};
+        Object.keys(metadata).forEach(function (key) {
+            if (key.indexOf('tag:') === 0) { tags.push({ name: key.slice(4), color: metadata[key] }); }
+        });
+        return tags;
+    }
+
+    function openTags(file) {
+        if (!file) { return; }
+        var tags = tagsOf(file);
+        var names = tags.map(function (tag) { return tag.name; }).join(',');
+        var color = tags.length ? tags[0].color : '#3b82f6';
+        var html = '<div style="padding:15px;">'
+            + '<div class="layui-form-item"><label class="layui-form-label">标签</label><div class="layui-input-block">'
+            + '<input type="text" class="layui-input" id="qzTagInput" placeholder="多个标签用英文逗号分隔，留空清除全部" value="' + esc(names) + '"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">颜色</label><div class="layui-input-block">'
+            + '<input type="color" id="qzTagColor" value="' + esc(color) + '" style="width:60px;height:36px;padding:2px;border:1px solid #e6e6e6;border-radius:4px;">'
+            + '</div></div>'
+            + '<div class="qz-tag-list" id="qzTagPreview"></div>'
+            + '</div>';
+
+        layer.open({
+            type: 1, title: '管理标签', area: ['520px', '320px'], shade: [0.5, '#000'], shadeClose: 0, closeBtn: 1,
+            content: html,
+            btn: ['保存', '取消'],
+            yes: function (index) {
+                api('POST', '/files/metadata', {
+                    connection_id: S.connectionId,
+                    uri: file.uri,
+                    tags: $('#qzTagInput').val() || '',
+                    color: $('#qzTagColor').val() || ''
+                }).then(function () {
+                    layer.close(index);
+                    layer.msg('标签已保存', { icon: 1 });
+                    browse(S.uri);
+                }).catch(function () {});
+                return false;
+            },
+            success: function () {
+                var render = function () {
+                    var c = $('#qzTagColor').val() || '#3b82f6';
+                    var list = String($('#qzTagInput').val() || '').split(',').map(function (t) { return $.trim(t); }).filter(Boolean);
+                    $('#qzTagPreview').html(list.map(function (t) {
+                        return '<span class="qz-tag" style="background:' + esc(c) + '">' + esc(t) + '</span>';
+                    }).join(''));
+                };
+                $('#qzTagInput, #qzTagColor').on('input change', render);
+                render();
+            }
+        });
+    }
+
+    function openIcon(file) {
+        if (!file) { return; }
+        var metadata = file.metadata || {};
+        var html = '<div style="padding:15px;">'
+            + '<div class="layui-form-item"><label class="layui-form-label">图标</label><div class="layui-input-block">'
+            + '<input type="text" class="layui-input" id="qzIconEmoji" maxlength="16" placeholder="填入一个 emoji，例如 🚀；留空恢复默认" value="' + esc(metadata['customize:emoji'] || '') + '"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">颜色</label><div class="layui-input-block">'
+            + '<input type="color" id="qzIconColor" value="' + esc((metadata['customize:icon_color'] || '#3b82f6')) + '" style="width:60px;height:36px;padding:2px;border:1px solid #e6e6e6;border-radius:4px;">'
+            + '</div></div>'
+            + '</div>';
+
+        layer.open({
+            type: 1, title: '自定义图标', area: ['520px', '280px'], shade: [0.5, '#000'], shadeClose: 0, closeBtn: 1,
+            content: html,
+            btn: ['保存', '取消'],
+            yes: function (index) {
+                api('POST', '/files/metadata', {
+                    connection_id: S.connectionId,
+                    uri: file.uri,
+                    emoji: $('#qzIconEmoji').val() || '',
+                    color: $('#qzIconColor').val() || ''
+                }).then(function () {
+                    layer.close(index);
+                    layer.msg('图标已更新', { icon: 1 });
+                    browse(S.uri);
+                }).catch(function () {});
+                return false;
+            }
+        });
+    }
+
+    function resetThumb(file) {
+        if (!file) { return; }
+        layer.confirm('确定重置该文件的缩略图吗？云盘会在下次访问时重新生成。', { icon: 3, title: '重置缩略图' }, function (index) {
+            api('POST', '/files/metadata', { connection_id: S.connectionId, uri: file.uri, reset_thumb: 1 }).then(function () {
+                layer.close(index);
+                layer.msg('已重置，稍后重新生成', { icon: 1 });
+            }).catch(function () {});
+        });
+    }
+
+    function openVersions(file) {
+        if (!file) { return; }
+        loadVersions(file);
+        layer.open({
+            type: 1, title: '版本管理', area: ['760px', '480px'], shade: [0.5, '#000'], shadeClose: 0, closeBtn: 1,
+            content: $('#qzVersionBox'),
+            btn: ['关闭'],
+            success: function () { $('#qzVersionBox').show(); },
+            end: function () { $('#qzVersionBox').hide(); }
+        });
+    }
+
+    function loadVersions(file) {
+        api('GET', '/files/versions', { connection_id: S.connectionId, uri: file.uri }).then(function (data) {
+            var list = data.versions || [];
+            var html = '<table class="qz-link-table"><thead><tr><th>版本时间</th><th style="width:90px;">大小</th><th style="width:120px;">创建者</th><th style="width:80px;">状态</th><th style="width:130px;">操作</th></tr></thead><tbody>';
+            list.forEach(function (v) {
+                html += '<tr><td>' + esc(v.created_at) + '</td><td>' + sizeText(v.size) + '</td><td>' + esc(v.creator || '-') + '</td>'
+                    + '<td>' + (v.current ? '<span style="color:#16b777;">当前</span>' : '-') + '</td>'
+                    + '<td>' + (v.current ? '' : '<a class="qz-mini" data-version-action="current" data-id="' + esc(v.id) + '">设为当前</a>')
+                    + (list.length > 1 ? '<a class="qz-mini danger" data-version-action="delete" data-id="' + esc(v.id) + '">删除</a>' : '') + '</td></tr>';
+            });
+            if (!list.length) { html += '<tr><td colspan="5" style="text-align:center;color:#999;padding:20px;">暂无版本记录</td></tr>'; }
+            html += '</tbody></table>';
+            $('#qzVersionBox').html(html).data('file', file);
+
+            $('#qzVersionBox').off('click', '[data-version-action]').on('click', '[data-version-action]', function () {
+                var id = $(this).data('id');
+                var action = $(this).data('version-action');
+                if (action === 'current') {
+                    layer.confirm('切换版本会用该版本覆盖当前内容，原内容会保留为历史版本。确定继续吗？', { icon: 3, title: '切换版本' }, function (index) {
+                        api('POST', '/files/versions/current', { connection_id: S.connectionId, uri: file.uri, version: id }).then(function () {
+                            layer.close(index);
+                            layer.msg('已切换到该版本', { icon: 1 });
+                            loadVersions(file);
+                            browse(S.uri);
+                        }).catch(function () {});
+                    });
+                    return;
+                }
+                layer.confirm('确定删除该历史版本吗？删除后不可恢复。', { icon: 3, title: '删除版本' }, function (index) {
+                    api('DELETE', '/files/versions', { connection_id: S.connectionId, uri: file.uri, version: id }).then(function () {
+                        layer.close(index);
+                        layer.msg('版本已删除', { icon: 1 });
+                        loadVersions(file);
+                    }).catch(function () {});
+                });
+            });
+        }).catch(function () {});
+    }
+
+    function openActivities(file) {
+        if (!file) { return; }
+        loadActivities(file, '');
+        layer.open({
+            type: 1, title: '活动记录', area: ['640px', '520px'], shade: [0.5, '#000'], shadeClose: 0, closeBtn: 1,
+            content: $('#qzActivityBox'),
+            btn: ['关闭'],
+            success: function () { $('#qzActivityBox').show(); },
+            end: function () { $('#qzActivityBox').hide(); }
+        });
+    }
+
+    function loadActivities(file, token) {
+        var params = { connection_id: S.connectionId, uri: file.uri, page_size: 20 };
+        if (token) { params.next_page_token = token; }
+        api('GET', '/files/activities', params, { silent: !!token }).then(function (data) {
+            var list = data.activities || [];
+            var html = token ? $('#qzActivityList').html() : '<div class="qz-act-list" id="qzActivityList"></div>';
+            var box = token ? $('#qzActivityList') : $(html);
+            list.forEach(function (item) {
+                box.append('<div class="qz-act-item">' + esc(item.action) + ' · ' + esc(item.user || '匿名访问者')
+                    + '<span class="qz-act-time">' + esc(item.at) + '</span>'
+                    + '<span class="qz-act-ip">' + esc(item.ip || '') + '</span></div>');
+            });
+            if (!token) {
+                if (!list.length) { box.append('<div style="padding:30px 0;text-align:center;color:#999;font-size:12px;">暂无活动记录</div>'); }
+                $('#qzActivityBox').html('').append(box);
+            }
+            $('#qzActivityMore').remove();
+            if (data.next_page_token) {
+                $('#qzActivityBox').append('<div style="text-align:center;margin-top:10px;"><button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzActivityMore">加载更多</button></div>');
+                $('#qzActivityMore').on('click', function () { loadActivities(file, data.next_page_token); });
+            }
+        }).catch(function () {});
+    }
+
     /* ---------------- 移动 / 复制 ---------------- */
 
     function openPicker(mode, files) {
@@ -600,17 +952,20 @@ window.QZFiles = (function () {
 
     /* ---------------- 上传 ---------------- */
 
-    function openUpload(presetFiles) {
+    function openUpload(presetFiles, isDir) {
         if (!assertPerm() || S.uploading) { return; }
         S.uploadQueue = [];
         $('#qzUploadList').empty();
         $('#qzFileInput').val('');
+        $('#qzDirInput').val('');
+        $('#qzUploadOverwrite').prop('checked', false);
         $('#qzDropArea').show();
+        $('#qzDropArea p').first().text(isDir ? '已选择目录，将按相对路径创建文件夹' : '点击或拖拽文件到此处，支持多文件');
 
         layer.open({
             type: 1,
             title: '上传到「' + currentFolderName() + '」',
-            area: ['640px', '520px'],
+            area: ['640px', '540px'],
             shade: [0.5, '#000'],
             shadeClose: 0,
             closeBtn: 1,
@@ -640,11 +995,15 @@ window.QZFiles = (function () {
         renderQueue();
     }
 
+    function displayName(file) {
+        return file.webkitRelativePath || file.name;
+    }
+
     function renderQueue() {
         var list = $('#qzUploadList').empty();
         S.uploadQueue.forEach(function (file, index) {
             list.append('<div class="qz-upload-item" data-index="' + index + '">'
-                + '<span class="qz-upload-name">' + esc(file.name) + '</span>'
+                + '<span class="qz-upload-name" title="' + esc(displayName(file)) + '">' + esc(displayName(file)) + '</span>'
                 + '<span class="qz-upload-state">' + sizeText(file.size) + '</span>'
                 + '<i class="fa fa-times qz-upload-remove" style="cursor:pointer;color:#ff5722;" aria-hidden="true"></i>'
                 + '</div>');
@@ -654,6 +1013,7 @@ window.QZFiles = (function () {
     function startUpload() {
         S.uploading = true;
         var queue = S.uploadQueue.slice();
+        var overwrite = $('#qzUploadOverwrite').prop('checked');
         var index = 0, ok = 0, failed = 0;
 
         function next() {
@@ -666,7 +1026,7 @@ window.QZFiles = (function () {
             }
             var file = queue[index++];
             var row = $('.qz-upload-item[data-index="' + (index - 1) + '"] .qz-upload-state');
-            uploadOne(file, row, function (good, message) {
+            uploadOne(file, row, overwrite, function (good, message) {
                 if (good) { ok++; row.addClass('ok').text('完成'); }
                 else { failed++; row.addClass('err').text(message || '失败'); }
                 next();
@@ -675,60 +1035,81 @@ window.QZFiles = (function () {
         next();
     }
 
-    function uploadOne(file, row, done) {
+    // 目录上传：按 webkitRelativePath 逐级补齐目录，返回目标目录 URI
+    function resolveTarget(file, done, fail) {
+        var rel = String(file.webkitRelativePath || '');
+        var parts = rel.split('/');
+        parts.pop();
+        if (!parts.length) { done(S.uri); return; }
+        api('POST', '/files/folder/ensure', {
+            connection_id: S.connectionId,
+            uri: S.uri,
+            names: parts
+        }).then(function (data) {
+            done(data.uri || S.uri);
+        }).catch(function () { fail(); });
+    }
+
+    function uploadOne(file, row, overwrite, done) {
         if (file.size > CFG.maxMb * 1024 * 1024) {
             done(false, '超过上限');
             return;
         }
 
-        api('POST', '/files/upload/init', {
-            connection_id: S.connectionId,
-            uri: S.uri,
-            name: file.name,
-            size: file.size,
-            mime: file.type || 'application/octet-stream',
-            last_modified: file.lastModified || Date.now()
-        }).then(function (data) {
-            if (data.instant) { done(true); return; }
+        var send = function (targetUri) {
+            api('POST', '/files/upload/init', {
+                connection_id: S.connectionId,
+                uri: targetUri,
+                name: file.name,
+                size: file.size,
+                mime: file.type || 'application/octet-stream',
+                last_modified: file.lastModified || Date.now(),
+                overwrite: overwrite ? 1 : 0
+            }).then(function (data) {
+                if (data.instant) { done(true); return; }
 
-            var chunkSize = data.client_chunk_size;
-            var total = data.total_chunks;
-            var token = data.token;
-            var index = 0;
+                var chunkSize = data.client_chunk_size;
+                var total = data.total_chunks;
+                var token = data.token;
+                var index = 0;
 
-            function sendChunk() {
-                if (index >= total) {
-                    row.text('合并分片…');
-                    api('POST', '/files/upload/complete', { token: token })
-                        .then(function () { done(true); })
-                        .catch(function () { done(false, '合并失败'); });                    return;
-                }
-
-                var start = index * chunkSize;
-                var blob = file.slice(start, Math.min(start + chunkSize, file.size));
-                var xhr = new XMLHttpRequest();
-                xhr.open('POST', API + '/files/upload/chunk?token=' + encodeURIComponent(token) + '&index=' + index, true);
-                xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-                xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
-                xhr.setRequestHeader('Accept', 'application/json');
-                xhr.onload = function () {
-                    var res = null;
-                    try { res = JSON.parse(xhr.responseText); } catch (e) { res = null; }
-                    if (xhr.status === 200 && res && res.code === 0) {
-                        index++;
-                        row.text('上传中 ' + Math.round(index / total * 100) + '%');
-                        sendChunk();
-                    } else {
-                        done(false, (res && res.message) || ('分片失败 ' + xhr.status));
+                function sendChunk() {
+                    if (index >= total) {
+                        row.text('合并分片…');
+                        api('POST', '/files/upload/complete', { token: token })
+                            .then(function () { done(true); })
+                            .catch(function () { done(false, '合并失败'); });
+                        return;
                     }
-                };
-                xhr.onerror = function () { done(false, '网络错误'); };
-                xhr.send(blob);
-            }
-            sendChunk();
-        }).catch(function (res) {
-            done(false, (res && res.message) || '初始化失败');
-        });
+
+                    var start = index * chunkSize;
+                    var blob = file.slice(start, Math.min(start + chunkSize, file.size));
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('POST', API + '/files/upload/chunk?token=' + encodeURIComponent(token) + '&index=' + index, true);
+                    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+                    xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
+                    xhr.setRequestHeader('Accept', 'application/json');
+                    xhr.onload = function () {
+                        var res = null;
+                        try { res = JSON.parse(xhr.responseText); } catch (e) { res = null; }
+                        if (xhr.status === 200 && res && res.code === 0) {
+                            index++;
+                            row.text('上传中 ' + Math.round(index / total * 100) + '%');
+                            sendChunk();
+                        } else {
+                            done(false, (res && res.message) || ('分片失败 ' + xhr.status));
+                        }
+                    };
+                    xhr.onerror = function () { done(false, '网络错误'); };
+                    xhr.send(blob);
+                }
+                sendChunk();
+            }).catch(function (res) {
+                done(false, (res && res.message) || '初始化失败');
+            });
+        };
+
+        resolveTarget(file, send, function () { done(false, '建目录失败'); });
     }
 
     /* ---------------- 右键菜单 ---------------- */
@@ -743,10 +1124,11 @@ window.QZFiles = (function () {
 
             if (scope === 'row' && !file) { show = false; }
             if (scope === 'blank' && file) { show = false; }
-            if (isTrash && ['upload', 'mkdir', 'rename', 'move', 'copy', 'delete', 'share'].indexOf(action) >= 0) { show = false; }
+            if (isTrash && ['upload', 'mkdir', 'rename', 'move', 'copy', 'delete', 'share', 'direct', 'direct-manage', 'tags', 'icon', 'versions', 'reset-thumb'].indexOf(action) >= 0) { show = false; }
             if (isTrash && ['restore', 'purge'].indexOf(action) >= 0 && !file) { show = false; }
             if (!isTrash && ['restore', 'purge'].indexOf(action) >= 0) { show = false; }
             if (action === 'download' && (!file || file.is_dir)) { show = false; }
+            if (['direct', 'versions', 'reset-thumb'].indexOf(action) >= 0 && (!file || file.is_dir)) { show = false; }
             if (action === 'open' && !file) { show = false; }
             if (el.data('permission') && !hasPerm(el.data('permission'))) { show = false; }
 
@@ -771,6 +1153,13 @@ window.QZFiles = (function () {
             case 'open': openFile(file); break;
             case 'download': downloadOne(file); break;
             case 'share': openShare(file); break;
+            case 'direct': openDirect(file); break;
+            case 'direct-manage': openDirectManage(file); break;
+            case 'tags': openTags(file); break;
+            case 'icon': openIcon(file); break;
+            case 'versions': openVersions(file); break;
+            case 'activities': openActivities(file); break;
+            case 'reset-thumb': resetThumb(file); break;
             case 'rename': renameFile(file); break;
             case 'move': openPicker('move', files); break;
             case 'copy': openPicker('copy', files); break;
@@ -801,6 +1190,7 @@ window.QZFiles = (function () {
             browse(S.trash ? S.rootUri : 'cloudreve://trash');
         });
         $('#qzUpload').on('click', function () { openUpload(); });
+        $('#qzUploadDir').on('click', function () { $('#qzDirInput').val('').trigger('click'); });
         $('#qzNewFolder').on('click', createFolder);
         $('#qzNewFile').on('click', createFile);
         $('#qzRestoreBtn').on('click', function () { restoreFiles(selectedList()); });
@@ -812,6 +1202,17 @@ window.QZFiles = (function () {
         $('#qzBatchDelete').on('click', function () { deleteFiles(selectedList(), false); });
 
         $('#qzFilter').on('input', renderRows);
+
+        $('#qzCategory').on('change', function () {
+            S.category = $(this).val() || '';
+            browse(S.uri);
+        });
+
+        $('#qzDirInput').on('change', function () {
+            var files = Array.prototype.slice.call(this.files || []);
+            this.value = '';
+            if (files.length) { openUpload(files, true); }
+        });
 
         $('.qz-table th.sortable').on('click', function () {
             var field = $(this).data('sort');
@@ -837,6 +1238,8 @@ window.QZFiles = (function () {
         });
 
         $(document).on('click', '.qz-crumb-item:not(.current)', function () {
+            S.category = '';
+            $('#qzCategory').val('');
             browse($(this).data('uri'));
         });
 

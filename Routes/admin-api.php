@@ -20,6 +20,7 @@ Route::middleware([
     Route::get('/files/info', [FileController::class, 'info']);
     Route::get('/files/trash', [FileController::class, 'trash']);
     Route::post('/files/folder', [FileController::class, 'createFolder']);
+    Route::post('/files/folder/ensure', [FileController::class, 'ensureFolder']);
     Route::post('/files/file', [FileController::class, 'createFile']);
     Route::post('/files/rename', [FileController::class, 'rename']);
     Route::post('/files/move', [FileController::class, 'move']);
@@ -31,6 +32,22 @@ Route::middleware([
     Route::get('/files/preview', [FileController::class, 'preview']);
     Route::get('/files/thumb', [FileController::class, 'thumb']);
     Route::get('/capacity', [FileController::class, 'capacity']);
+
+    // 直链：获取 / 列表 / 删除（网页端「获取直链」「管理直链」）
+    Route::get('/files/direct-links', [FileController::class, 'directLinks']);
+    Route::post('/files/direct-links', [FileController::class, 'createDirectLink']);
+    Route::delete('/files/direct-links/{id}', [FileController::class, 'deleteDirectLink'])->where('id', '[A-Za-z0-9_-]+');
+
+    // 标签、自定义图标、重置缩略图
+    Route::post('/files/metadata', [FileController::class, 'metadata']);
+
+    // 版本管理
+    Route::get('/files/versions', [FileController::class, 'versions']);
+    Route::post('/files/versions/current', [FileController::class, 'setVersion']);
+    Route::delete('/files/versions', [FileController::class, 'deleteVersion']);
+
+    // 活动记录
+    Route::get('/files/activities', [FileController::class, 'activities']);
 
     // 分片上传：init 建立云盘会话，chunk 逐片中转，complete 合并并回调
     Route::post('/files/upload/init', [UploadController::class, 'init']);

@@ -32,6 +32,7 @@ class UploadController extends Controller
             'size' => 'required|integer|min:0',
             'mime' => 'nullable|string|max:150',
             'last_modified' => 'nullable|integer',
+            'overwrite' => 'nullable|boolean',
         ], [
             'name.required' => '缺少文件名',
             'size.required' => '缺少文件大小',
@@ -50,7 +51,8 @@ class UploadController extends Controller
                 (string) $data['name'],
                 (int) $data['size'],
                 (string) ($data['mime'] ?? 'application/octet-stream'),
-                isset($data['last_modified']) ? (int) $data['last_modified'] : null
+                isset($data['last_modified']) ? (int) $data['last_modified'] : null,
+                (bool) ($data['overwrite'] ?? false)
             );
 
             if (! empty($result['instant'])) {

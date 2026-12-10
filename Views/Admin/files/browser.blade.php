@@ -84,18 +84,42 @@
 
     .qz-share-url { display: flex; gap: 10px; margin-top: 10px; }
     .qz-share-url input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 12px; }
+
+    .qz-direct-row { display: flex; gap: 10px; align-items: center; }
+    .qz-direct-row input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 12px; }
+    .qz-direct-opts { display: flex; gap: 18px; align-items: center; margin-top: 10px; font-size: 13px; color: #5f5f5f; }
+    .qz-direct-opts label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .qz-link-table { width: 100%; border-collapse: collapse; font-size: 12px; color: #5f5f5f; }
+    .qz-link-table th { text-align: left; font-weight: 400; color: #999; padding: 6px; border-bottom: 1px solid #e6e6e6; }
+    .qz-link-table td { padding: 6px; border-bottom: 1px solid #f2f2f2; word-break: break-all; }
+    .qz-mini { color: var(--global-primary-color); cursor: pointer; margin-right: 8px; }
+    .qz-mini.danger { color: #ff5722; }
+    .qz-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .qz-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; color: #fff; }
+    .qz-act-list { max-height: 380px; overflow-y: auto; font-size: 13px; color: #5f5f5f; }
+    .qz-act-item { padding: 8px 0; border-bottom: 1px solid #f2f2f2; }
+    .qz-act-item .qz-act-time { color: #999; font-size: 12px; margin-left: 8px; }
+    .qz-act-item .qz-act-ip { color: #999; font-size: 12px; display: block; margin-top: 2px; }
 </style>
 
 <div class="qz-bar">
     <select id="qzConnection" class="qz-select" lay-ignore aria-label="云盘账号"></select>
     <div class="qz-crumb" id="qzCrumb"></div>
     <input type="text" id="qzFilter" class="qz-select" style="width:180px;" placeholder="在当前目录筛选" autocomplete="off" aria-label="在当前目录筛选">
+    <select id="qzCategory" class="qz-select" style="width:110px;" aria-label="分类视图">
+        <option value="">全部分类</option>
+        <option value="image">图片</option>
+        <option value="video">视频</option>
+        <option value="audio">音乐</option>
+        <option value="document">文档</option>
+    </select>
     <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzRefresh" title="刷新"><i class="fa fa-refresh" aria-hidden="true"></i></button>
 </div>
 
 <div class="qz-toolbar">
     <div class="layui-btn-container">
         <button type="button" class="layui-btn layui-btn-sm" id="qzUpload" data-permission="cmspro.qzyun.manage"><i class="fa fa-upload" aria-hidden="true"></i> 上传</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzUploadDir" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-open-o" aria-hidden="true"></i> 上传目录</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFolder" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-o" aria-hidden="true"></i> 新建文件夹</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFile" data-permission="cmspro.qzyun.manage"><i class="fa fa-file-o" aria-hidden="true"></i> 新建文件</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzTrashBtn"><i class="fa fa-trash-o" aria-hidden="true"></i> 回收站</button>
@@ -148,10 +172,17 @@
     <button type="button" class="qz-menu-item" data-for="row" data-action="open">打开 / 预览</button>
     <button type="button" class="qz-menu-item" data-for="row" data-action="download">下载</button>
     <button type="button" class="qz-menu-item" data-for="row" data-action="share" data-permission="cmspro.qzyun.share">创建分享</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="direct" data-permission="cmspro.qzyun.share">获取直链</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="direct-manage" data-permission="cmspro.qzyun.share">管理直链</button>
     <div class="qz-menu-sep" data-for="row"></div>
     <button type="button" class="qz-menu-item" data-for="row" data-action="rename" data-permission="cmspro.qzyun.manage">重命名</button>
     <button type="button" class="qz-menu-item" data-for="row" data-action="move" data-permission="cmspro.qzyun.manage">移动到</button>
     <button type="button" class="qz-menu-item" data-for="row" data-action="copy" data-permission="cmspro.qzyun.manage">复制到</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="tags" data-permission="cmspro.qzyun.manage">标签</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="icon" data-permission="cmspro.qzyun.manage">自定义图标</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="versions" data-permission="cmspro.qzyun.manage">版本管理</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="activities">活动记录</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="reset-thumb" data-permission="cmspro.qzyun.manage">重置缩略图</button>
     <button type="button" class="qz-menu-item danger" data-for="row" data-action="delete" data-permission="cmspro.qzyun.manage">删除</button>
     <button type="button" class="qz-menu-item" data-for="row" data-action="restore" data-permission="cmspro.qzyun.manage">还原</button>
     <button type="button" class="qz-menu-item danger" data-for="row" data-action="purge" data-permission="cmspro.qzyun.manage">彻底删除</button>
@@ -170,8 +201,20 @@
         <p style="margin:5px 0 0;" id="qzUploadHint"></p>
     </div>
     <div class="qz-upload-list" id="qzUploadList"></div>
+    <div class="qz-direct-opts" style="margin-top:10px;">
+        <label><input type="checkbox" id="qzUploadOverwrite"> 覆盖已有文件（旧文件移入回收站，可还原）</label>
+        <span style="color:#999;">目录上传会按相对路径自动建目录</span>
+    </div>
     <input type="file" id="qzFileInput" multiple style="display:none;" aria-label="选择要上传的文件">
+    <input type="file" id="qzDirInput" webkitdirectory directory multiple style="display:none;" aria-label="选择要上传的目录">
 </div>
+
+<div id="qzDirectBox" style="display:none; padding:15px;"></div>
+<div id="qzLinkBox" style="display:none; padding:15px;"></div>
+<div id="qzTagBox" style="display:none; padding:15px;"></div>
+<div id="qzIconBox" style="display:none; padding:15px;"></div>
+<div id="qzVersionBox" style="display:none; padding:15px;"></div>
+<div id="qzActivityBox" style="display:none; padding:15px;"></div>
 
 <div id="qzPreviewBox" style="display:none; width:100%; height:100%;"></div>
 
