@@ -103,5 +103,10 @@ class AdminViewTest extends QzyunTestCase
         // 同名冲突行内处理：小字说明 + 重命名 / 覆盖 / 删除
         $response->assertSee('qz-up-fix', false);
         $response->assertSee('有相同文件名的文件', false);
+        // 1.1.4：树显隐开关、容量进度条、空目录拖拽提示、上传任务详情
+        $response->assertSee('qzTreeToggle', false);
+        $response->assertSee('qzCapBar', false);
+        $response->assertSee('把文件 / 文件夹拖到这里即可上传', false);
+        $response->assertSee('qz-up-detail', false);
     }
 }

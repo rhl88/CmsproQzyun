@@ -96,6 +96,11 @@
 
     .qz-empty { text-align: center; padding: 50px 0; color: #5f5f5f; font-size: 12px; }
     .qz-empty .fa { font-size: 48px; color: #999; display: block; margin-bottom: 10px; }
+    .qz-empty-tip { margin-top: 8px; color: #bbb; }
+    .qz-cap { width: 210px; }
+    .qz-cap-bar { height: 3px; margin-top: 4px; background: #f2f2f2; border-radius: 2px; overflow: hidden; }
+    .qz-cap-bar i { display: block; height: 100%; width: 0; background: var(--global-primary-color); border-radius: 2px; transition: width .25s; }
+    .qz-cap-bar i.warn { background: #ff5722; }
 
     .qz-footer { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 10px; border: 1px solid #e6e6e6; border-top: none; border-radius: 0 0 var(--global-border-radius) var(--global-border-radius); font-size: 13px; color: #5f5f5f; }
     .qz-footer .qz-selected { color: var(--global-primary-color); margin-left: 10px; }
@@ -132,6 +137,9 @@
     /* 同名冲突：文件名下小字说明 + 右侧三个操作图标 */
     .qz-up-item.conflict .qz-up-bar i { background: #f7b500; }
     .qz-up-sub { margin-top: 4px; font-size: 12px; line-height: 16px; color: #f56c6c; }
+    .qz-up-detail { display: none; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; line-height: 16px; color: #999; }
+    .qz-up-item.open .qz-up-detail { display: flex; }
+    .qz-up-line { cursor: pointer; }
     .qz-up-fix { flex: none; display: inline-flex; align-items: center; gap: 2px; }
     .qz-up-fix-btn { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: #8a8a8a; font-size: 13px; line-height: 24px; border-radius: 4px; cursor: pointer; }
     .qz-up-fix-btn:hover { background: whitesmoke; color: var(--global-primary-color); }
@@ -215,6 +223,7 @@
 
 <div class="qz-toolbar">
     <div class="layui-btn-container">
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzTreeToggle" title="显示 / 隐藏文件夹树" aria-label="显示或隐藏文件夹树"><i class="fa fa-columns" aria-hidden="true"></i></button>
         <button type="button" class="layui-btn layui-btn-sm" id="qzUpload" data-permission="cmspro.qzyun.manage"><i class="fa fa-upload" aria-hidden="true"></i> 上传<span class="qz-up-badge" id="qzUpBadge"></span></button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzUploadDir" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-open-o" aria-hidden="true"></i> 上传目录</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFolder" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-o" aria-hidden="true"></i> 新建文件夹</button>
@@ -225,7 +234,10 @@
         <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" id="qzEmptyTrash" style="display:none;" data-permission="cmspro.qzyun.manage">清空回收站</button>
     </div>
     <div class="qz-toolbar-right">
-        <span class="qz-capacity" id="qzCapacity"></span>
+        <div class="qz-cap">
+            <span class="qz-capacity" id="qzCapacity"></span>
+            <div class="qz-cap-bar" aria-hidden="true"><i id="qzCapBar"></i></div>
+        </div>
         <div class="qz-view-switch">
             <button type="button" class="qz-view-btn active" id="qzViewList" title="列表视图" aria-label="列表视图"><i class="fa fa-list" aria-hidden="true"></i></button>
             <button type="button" class="qz-view-btn" id="qzViewGrid" title="网格视图" aria-label="网格视图"><i class="fa fa-th-large" aria-hidden="true"></i></button>
@@ -253,6 +265,7 @@
 <div class="qz-empty" id="qzEmpty" style="display:none;">
     <i class="fa fa-folder-open-o" aria-hidden="true"></i>
     <div>该目录下暂无文件</div>
+    <div class="qz-empty-tip">把文件 / 文件夹拖到这里即可上传</div>
 </div>
 
 <div class="qz-footer">

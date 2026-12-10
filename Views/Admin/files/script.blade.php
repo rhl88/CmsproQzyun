@@ -20,6 +20,7 @@ window.QZFiles = (function () {
         crumbs: [],
         trash: false,
         view: CFG.view === 'grid' ? 'grid' : 'list',
+        treeVisible: true,
         selected: {},
         sort: 'name',
         sortDir: 'asc',
@@ -159,7 +160,9 @@ window.QZFiles = (function () {
             if (sort) { S.sort = sort; }
             var dir = window.localStorage.getItem('cmspro.qzyun.sortDir');
             if (dir === 'asc' || dir === 'desc') { S.sortDir = dir; }
+            if (window.localStorage.getItem('cmspro.qzyun.tree') === '0') { S.treeVisible = false; }
         } catch (e) {}
+        applyTreeVisible();
         var icons = { name: '#qzSortName', size: '#qzSortSize', updated_at: '#qzSortTime' };
         var target = $(icons[S.sort] || '');
         if (target.length) { target.attr('class', 'fa ' + (S.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc')); }
@@ -170,7 +173,13 @@ window.QZFiles = (function () {
             window.localStorage.setItem('cmspro.qzyun.view', S.view);
             window.localStorage.setItem('cmspro.qzyun.sort', S.sort);
             window.localStorage.setItem('cmspro.qzyun.sortDir', S.sortDir);
+            window.localStorage.setItem('cmspro.qzyun.tree', S.treeVisible ? '1' : '0');
         } catch (e) {}
+    }
+
+    // 左树显示 / 隐藏：把屏幕空间让给列表，偏好刷新后保持
+    function applyTreeVisible() {
+        $('#qzTree').toggle(S.treeVisible !== false);
     }
 
     // 记住上次选中的账号，多站点 / 多账号切换后刷新不丢失上下文
@@ -190,6 +199,7 @@ window.QZFiles = (function () {
             list.forEach(function (item) { html += '<option value="' + item.id + '">' + esc(item.name) + '</option>'; });
             if (!list.length) {
                 $('#qzCapacity').text('');
+                $('#qzCapBar').css('width', '0');
                 layer.msg('尚未配置云盘账号，请先在「账号管理」中添加并测试连接', { icon: 0, time: 4000 });
                 return;
             }
@@ -276,7 +286,7 @@ window.QZFiles = (function () {
         var wrap = $('#qzTableWrap');
         wrap.addClass('qz-fade');
         setTimeout(function () { wrap.removeClass('qz-fade'); }, 200);
-        if (!S.trash) { syncHash(S.uri); }
+        if (!S.trash) { syncHash(S.uri); } else { syncHash(S.uri || 'cloudreve://trash'); }
         treeSync();
     }
 
@@ -288,6 +298,18 @@ window.QZFiles = (function () {
         var cached = opts.force ? null : LIST_CACHE[key];
         var fresh = cached && (Date.now() - cached.at < 120000);
         var seq = ++BROWSE_SEQ;
+
+        // 点击后立刻更新地址栏与面包屑 / 左树高亮，接口慢也不影响「到哪了」的反馈
+        if (uri !== S.uri || !window.location.hash) {
+            syncHash(uri);
+            if (!trash) {
+                var optimistic = treeCrumbs(uri);
+                if (optimistic && optimistic.length) {
+                    renderCrumbs(optimistic);
+                    treeHighlight(uri);
+                }
+            }
+        }
 
         if (!S.files.length) { treeSync(); }
 
@@ -318,6 +340,10 @@ window.QZFiles = (function () {
         }).catch(function () {
             if (seq !== BROWSE_SEQ) { return; }
             setListLoading(false);
+            renderCrumbs();
+            treeSyncActive();
+            HASH_SILENT = true;
+            syncHash(S.uri);
             if (!S.files.length) { $('#qzTableBody').empty(); $('#qzEmpty').show(); }
         });
     }
@@ -383,8 +409,9 @@ window.QZFiles = (function () {
     }
 
     function treeSync() {
-        $('#qzTree').toggle(!S.trash);
-        if (S.trash) { return; }
+        var show = !S.trash && S.treeVisible !== false;
+        $('#qzTree').toggle(show);
+        if (!show) { return; }
         treeBuild();
         var box = $('#qzTreeBody > .qz-tree-node').first().children('.qz-tree-children').first();
         if (box.length && !box.data('loaded')) {
@@ -437,8 +464,29 @@ window.QZFiles = (function () {
         treeLoad(uri, box);
     }
 
-    function treeSyncActive() {
-        var uri = S.uri;
+    // 从已渲染的树里反推当前路径（用于点击后立刻更新面包屑，不必等接口）
+    function treeCrumbs(uri) {
+        var row = $('#qzTree .qz-tree-row').filter(function () { return $(this).attr('data-uri') === uri; }).first();
+        if (!row.length) { return null; }
+        var rows = [row[0]];
+        row.closest('.qz-tree-node').parents('.qz-tree-node').each(function () {
+            var r = $(this).children('.qz-tree-row').first();
+            if (r.length) { rows.unshift(r[0]); }
+        });
+        return rows.map(function (el) {
+            return { uri: $(el).attr('data-uri'), name: $.trim($(el).find('.qz-tree-label span').text()) };
+        });
+    }
+
+    function treeHighlight(uri) {
+        var row = $('#qzTree .qz-tree-row').filter(function () { return $(this).attr('data-uri') === uri; }).first();
+        if (!row.length) { return; }
+        $('#qzTree .qz-tree-row.active').removeClass('active');
+        row.addClass('active');
+        try { row[0].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+
+    function treeSyncActive() {        var uri = S.uri;
         var rows = $('#qzTree .qz-tree-row').removeClass('active');
         var target = rows.filter(function () { return $(this).attr('data-uri') === uri; }).first();
         if (!target.length) { return; }
@@ -464,11 +512,12 @@ window.QZFiles = (function () {
         hidePermButtons();
     }
 
-    function renderCrumbs() {
+    function renderCrumbs(list) {
+        var crumbs = list || S.crumbs;
         var html = '';
-        S.crumbs.forEach(function (crumb, index) {
+        crumbs.forEach(function (crumb, index) {
             if (index > 0) { html += '<span class="qz-crumb-sep">/</span>'; }
-            var current = index === S.crumbs.length - 1;
+            var current = index === crumbs.length - 1;
             html += '<button type="button" class="qz-crumb-item' + (current ? ' current' : '') + '" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</button>';
         });
         $('#qzCrumb').html(html);
@@ -477,8 +526,11 @@ window.QZFiles = (function () {
     function renderCapacity(capacity) {
         var total = Number(capacity.total) || 0;
         var used = Number(capacity.used) || 0;
-        if (!total) { $('#qzCapacity').text('容量：未获取'); return; }
+        var bar = $('#qzCapBar').removeClass('warn');
+        if (!total) { $('#qzCapacity').text('容量：未获取'); bar.css('width', '0'); return; }
         $('#qzCapacity').html('已用 <b>' + sizeText(used) + '</b> / ' + sizeText(total) + '（' + (capacity.percent || 0) + '%）');
+        bar.css('width', Math.min(100, Number(capacity.percent) || 0) + '%');
+        if ((Number(capacity.percent) || 0) >= 90) { bar.addClass('warn'); }
     }
 
     /* ---------------- 渲染 ---------------- */
@@ -1352,6 +1404,14 @@ window.QZFiles = (function () {
         return item.error || '上传失败';
     }
 
+    function upDetailHtml(item) {
+        var mode = item.phase === 'direct' ? '浏览器直传' : (item.phase === 'relay' ? '服务端中继' : '待建会话');
+        return '<span>大小 ' + esc(sizeText(item.size)) + '</span>'
+            + (item.chunkSize ? '<span>分片 ' + esc(sizeText(item.chunkSize)) + ' × ' + (item.totalChunks || 0) + '</span>' : '')
+            + '<span>目标 ' + esc(item.targetFolder || '我的文件') + '</span>'
+            + '<span>' + esc(mode) + '</span>';
+    }
+
     function upRowHtml(item) {
         var conflict = item.status === 'conflict';
         var cls = item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : (conflict ? ' conflict' : ''));
@@ -1368,6 +1428,7 @@ window.QZFiles = (function () {
             + '<span class="qz-up-state' + stateCls + '">' + esc(upStateText(item)) + '</span>'
             + actions + '</div>'
             + (conflict ? '<div class="qz-up-sub">有相同文件名的文件</div>' : '')
+            + '<div class="qz-up-detail">' + upDetailHtml(item) + '</div>'
             + '<div class="qz-up-bar"><i style="width:' + (item.status === 'done' ? 100 : item.progress) + '%;"></i></div>'
             + '</div>';
     }
@@ -1402,6 +1463,7 @@ window.QZFiles = (function () {
         var state = row.find('.qz-up-state');
         state.attr('class', 'qz-up-state' + (item.status === 'done' ? ' ok' : (item.status === 'error' ? ' err' : '')))
             .text(upStateText(item)).attr('title', upStateText(item));
+        row.find('.qz-up-detail').html(upDetailHtml(item));
         upHead();
     }
 
@@ -1535,6 +1597,8 @@ window.QZFiles = (function () {
                 if (data.instant) { upFinish(item); return; }
                 item.token = data.token;
                 item.uri = data.uri;
+                item.chunkSize = Number(data.client_chunk_size) || 0;
+                item.totalChunks = Number(data.total_chunks) || (item.chunkSize ? Math.ceil(item.size / item.chunkSize) : 0);
                 if (data.upload_mode === 'direct') {
                     item.phase = 'direct';
                     upDirect(item, data);
@@ -1542,6 +1606,7 @@ window.QZFiles = (function () {
                     item.phase = 'relay';
                     upRelay(item, data);
                 }
+                upUpdateRow(item);
             }).catch(function (res) {
                 if (res && (Number(res.code) === 40901 || /同名文件已存在/.test(String(res.message || '')))) {
                     upConflict(item);
@@ -1812,6 +1877,12 @@ window.QZFiles = (function () {
         });
 
         $('#qzRefresh').on('click', function () { browse(S.uri, { force: true }); });
+        $('#qzTreeToggle').on('click', function () {
+            S.treeVisible = !S.treeVisible;
+            savePrefs();
+            applyTreeVisible();
+            if (S.treeVisible) { treeSync(); }
+        });
         $('#qzTree').on('click', '.qz-tree-caret', function (e) {
             e.stopPropagation();
             var caret = $(this);
@@ -2058,6 +2129,10 @@ window.QZFiles = (function () {
             if (item) { upCancel(item); }
         });
         // 同名冲突行：重命名 / 覆盖 / 删除
+        $('#qzUpList').on('click', '.qz-up-line', function (e) {
+            if ($(e.target).closest('button').length) { return; }
+            $(this).closest('.qz-up-item').toggleClass('open');
+        });
         $('#qzUpList').on('click', '.qz-up-fix-btn', function (e) {
             e.stopPropagation();
             var id = parseInt($(this).closest('.qz-up-item').data('id'), 10);

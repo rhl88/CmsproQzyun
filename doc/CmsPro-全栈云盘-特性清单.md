@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.3　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.4　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -16,6 +16,7 @@
 | 用表单参数试登录（不落库） | 账号管理弹窗「测试登录」 | `POST /connections/test` |
 | 目录浏览与路径栏 | 文件管理 | `GET /files` |
 | 左侧文件夹树（懒加载、随路径自动展开、点击直达、与列表联动高亮） | 文件管理左侧 | 逐层 `GET /files?uri=`，当前目录直接复用列表数据 |
+| 文件夹树显隐开关（偏好记忆，隐藏后不再请求树数据） | 文件管理工具栏「显示或隐藏文件夹树」 | 前端 `localStorage['cmspro.qzyun.tree']` |
 | 地址栏路径记忆（刷新 / 前进 / 后退还原当前目录） | 浏览器地址栏 `#<目录 URI>` | 前端 `history.pushState` + `popstate`，无需后端 |
 | 当前目录内筛选 | 文件管理搜索框 | 前端过滤（云盘未开启搜索接口） |
 | 分类视图（图片 / 视频 / 音乐 / 文档） | 文件管理顶部「全部分类」下拉 | `GET /files?category=image`（拼 `?category=` 到根 URI） |
@@ -29,6 +30,7 @@
 | 缩略图（服务端中转，带令牌） | 列表 / 网格 | `GET /files/thumb` |
 | 分片上传（浏览器直传对象存储） | 上传按钮 / 拖拽到页面任意位置 | `POST /files/upload/init|complete|abort`（直传分片由浏览器 PUT，后台只收 ETag 合并；地址数不匹配时回退 `chunk` 中继） |
 | 上传队列（右下角面板：进度 / 速度 / 并行 / 取消 / 重试） | 上传后自动浮出 | 纯前端队列，调用上述上传接口 |
+| 上传任务详情（大小 / 分片大小与数量 / 目标目录 / 直传或中继 / 覆盖状态） | 点击上传队列任务行展开 | 前端记录 `client_chunk_size`、`total_chunks` 与目标目录 |
 | 目录上传（按相对路径自动建目录） | 「上传目录」按钮 / 拖入文件夹 | `POST /files/folder/ensure` + 分片上传 |
 | 覆盖上传（同名文件先移入回收站） | 上传队列 ⋯「覆盖已有文件」 | `POST /files/upload/init` 的 `overwrite`，内部 `DELETE /file`；未勾选时行内给「重命名 / 覆盖 / 删除」三操作（错误码 40901） |
 | 获取直链（显示文件名 / 强制下载 / 复制） | 右键「获取直链」 | `POST /files/direct-links`（`PUT /file/source`） |
@@ -38,7 +40,8 @@
 | 版本管理（历史版本、设为当前、删除） | 右键「版本管理」 | `GET /files/versions`、`POST /files/versions/current`、`DELETE /files/versions` |
 | 活动记录（访问 / 直链 / 内容更新，游标加载更多） | 右键「活动记录」 | `GET /files/activities` |
 | 重置缩略图 | 右键「重置缩略图」 | `POST /files/metadata`（移除 `thumb:disabled`） |
-| 容量统计 | 文件管理底部 | `GET /capacity` |
+| 容量统计（已用 / 总量 / 百分比进度条，≥90% 标红提示） | 文件管理底部 | `GET /capacity` |
+| 空目录提示（含「把文件 / 文件夹拖到这里即可上传」引导） | 文件管理空目录 | 前端 `#qzEmpty` |
 | 创建分享（密码、有效期、下载次数） | 右键「分享」 | `POST /shares` |
 | 分享列表、复制链接、打开、取消 | 分享管理 | `GET /shares`、`DELETE /shares/{id}` |
 | 应用设置 | 应用设置 | `GET/PUT /settings` |
