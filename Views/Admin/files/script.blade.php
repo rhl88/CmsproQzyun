@@ -114,7 +114,7 @@ window.QZFiles = (function () {
             }
         });
 
-        $('#qzUploadHint').text('单文件上限 ' + CFG.maxMb + ' MB，超过 10 GB 请使用云盘客户端');
+        $('#qzUploadHint').text('单文件上限 ' + CFG.maxMb + ' MB；分片由浏览器直接上传到对象存储，PHP 只负责合并');
         hidePermButtons();
         bindEvents();
         loadConnections();
@@ -1068,6 +1068,11 @@ window.QZFiles = (function () {
             }).then(function (data) {
                 if (data.instant) { done(true); return; }
 
+                if (data.upload_mode === 'direct') {
+                    uploadDirectParts(file, row, data, done);
+                    return;
+                }
+
                 var chunkSize = data.client_chunk_size;
                 var total = data.total_chunks;
                 var token = data.token;
@@ -1110,6 +1115,52 @@ window.QZFiles = (function () {
         };
 
         resolveTarget(file, send, function () { done(false, '建目录失败'); });
+    }
+
+    // 浏览器直传：分片直接 PUT 到对象存储预签名地址，ETag 交给后台合并
+    function uploadDirectParts(file, row, data, done) {
+        var urls = data.part_urls || [];
+        var chunk = data.client_chunk_size;
+        var parts = [];
+        var index = 0;
+
+        function send() {
+            if (index >= urls.length) {
+                row.text('合并分片…');
+                api('POST', '/files/upload/complete', { token: data.token, parts: parts })
+                    .then(function () { done(true); })
+                    .catch(function (res) { done(false, (res && res.message) || '合并失败'); });
+                return;
+            }
+
+            var start = index * chunk;
+            var blob = file.slice(start, Math.min(start + chunk, file.size));
+            var xhr = new XMLHttpRequest();
+            xhr.open('PUT', urls[index], true);
+            xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+            xhr.onload = function () {
+                if (xhr.status < 200 || xhr.status >= 300) {
+                    done(false, '直传失败 ' + xhr.status);
+                    return;
+                }
+
+                var etag = xhr.getResponseHeader('ETag') || xhr.getResponseHeader('etag') || '';
+                if (!etag) {
+                    done(false, '对象存储未返回 ETag');
+                    return;
+                }
+
+                parts.push({ index: index, etag: etag });
+                index++;
+                row.text('直传 ' + Math.round(index / urls.length * 100) + '%');
+                send();
+            };
+            xhr.onerror = function () { done(false, '网络错误（直传）'); };
+            xhr.send(blob);
+        }
+
+        if (!urls.length) { done(false, '云盘未返回直传地址'); return; }
+        send();
     }
 
     /* ---------------- 右键菜单 ---------------- */

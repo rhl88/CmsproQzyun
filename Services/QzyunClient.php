@@ -4,6 +4,7 @@ namespace App\Apps\CmsproQzyun\Services;
 
 use App\Apps\CmsproQzyun\Models\Connection;
 use Carbon\CarbonInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -84,6 +85,23 @@ class QzyunClient
         return rtrim($this->baseUrl, '/');
     }
 
+    /**
+     * 浏览器口径请求头：部分站点前置 WAF 会拦默认的 GuzzleHttp UA 或缺少来源头的请求，
+     * 带上与网页端一致的 UA / Origin / Referer 可显著降低空响应（cURL 52）与 403 概率。
+     *
+     * @return array<string, string>
+     */
+    protected function browserHeaders(): array
+    {
+        return [
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept' => 'application/json, text/plain, */*',
+            'Accept-Language' => 'zh-CN,zh;q=0.9',
+            'Origin' => $this->baseUrl(),
+            'Referer' => $this->baseUrl().'/home',
+        ];
+    }
+
     /* ------------------------------------------------------------------
      | 会话
      * ------------------------------------------------------------------ */
@@ -98,6 +116,7 @@ class QzyunClient
         $response = Http::acceptJson()
             ->timeout($this->timeout)
             ->connectTimeout(10)
+            ->withHeaders($this->browserHeaders())
             ->post($this->baseUrl().'/api/v4/session/token', [
                 'email' => $email,
                 'password' => $password,
@@ -132,6 +151,7 @@ class QzyunClient
         $response = Http::acceptJson()
             ->timeout($this->timeout)
             ->connectTimeout(10)
+            ->withHeaders($this->browserHeaders())
             ->post($this->baseUrl().'/api/v4/session/token/refresh', [
                 'refresh_token' => $this->refreshToken,
             ]);
@@ -202,6 +222,7 @@ class QzyunClient
         $request = Http::acceptJson()
             ->timeout($this->timeout)
             ->connectTimeout(10)
+            ->withHeaders($this->browserHeaders())
             ->withToken((string) $this->accessToken);
 
         $response = match (strtoupper($method)) {
@@ -552,7 +573,19 @@ class QzyunClient
             $body['policy_id'] = $policyId;
         }
 
-        return $this->api('PUT', '/file/upload', [], $body);
+        // 云盘建会话会同步向对象存储申请预签名地址，偶发上游直接断开连接（cURL 52）。
+        // 该接口是幂等创会话（未合并前不落库），重试一次即可消化大部分抖动。
+        $attempt = 0;
+        while (true) {
+            try {
+                return $this->api('PUT', '/file/upload', [], $body);
+            } catch (ConnectionException $e) {
+                if (++$attempt >= 3) {
+                    throw new QzyunException('云盘建上传会话失败：'.$e->getMessage().'；请重试，或改用浏览器直传模式', 50001);
+                }
+                usleep(400000 * $attempt);
+            }
+        }
     }
 
     /**

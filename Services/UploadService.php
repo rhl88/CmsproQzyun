@@ -94,6 +94,11 @@ class UploadService
         $clientChunk = max(1, (int) $this->settings->get('client_chunk_mb', 4)) * 1024 * 1024;
         $clientChunk = min($clientChunk, $cloudChunk, $size);
 
+        // 直传模式：浏览器把每个分片直接 PUT 到对象存储预签名地址，
+        // PHP 只负责建会话、合并与回调，避免「浏览器→PHP→S3」双倍流量和 PHP 出口受限。
+        $partCount = (int) ceil($size / $cloudChunk);
+        $direct = count($uploadUrls) === $partCount && $partCount > 0;
+
         $token = (string) Str::uuid();
         $tempDir = storage_path('app/qzyun-uploads/'.$token);
         File::ensureDirectoryExists($tempDir);
@@ -113,15 +118,18 @@ class UploadService
             'received' => 0,
             'parts' => [],
             'temp_dir' => $tempDir,
+            'mode' => $direct ? 'direct' : 'relay',
         ], self::CACHE_TTL);
 
         return [
             'instant' => false,
+            'upload_mode' => $direct ? 'direct' : 'relay',
             'token' => $token,
             'uri' => $uri,
-            'client_chunk_size' => $clientChunk,
+            'client_chunk_size' => $direct ? $cloudChunk : $clientChunk,
             'cloud_chunk_size' => $cloudChunk,
-            'total_chunks' => (int) ceil($size / $clientChunk),
+            'total_chunks' => $direct ? $partCount : (int) ceil($size / $clientChunk),
+            'part_urls' => $direct ? array_values($uploadUrls) : [],
             'name' => $name,
             'size' => $size,
         ];
@@ -173,9 +181,16 @@ class UploadService
      *
      * @throws QzyunException
      */
-    public function complete(string $token, int $adminId): array
+    public function complete(string $token, int $adminId, array $parts = []): array
     {
         $state = $this->state($token, $adminId);
+
+        // 浏览器直传模式：分片已由浏览器写入对象存储，这里只接收 ETag 清单
+        if ($parts) {
+            $state['parts'] = $this->normalizeParts($state, $parts);
+            $state['received'] = (int) $state['size'];
+            $this->persist($token, $state);
+        }
 
         if ((int) $state['received'] < (int) $state['size']) {
             throw new QzyunException('上传尚未完成，已接收 '.$state['received'].' / '.$state['size'].' 字节');
@@ -239,6 +254,37 @@ class UploadService
     }
 
     /* ------------------------------------------------------------------ */
+
+    /**
+     * 校验浏览器直传返回的分片 ETag 清单。
+     *
+     * @param  array<int, array{index?: int, etag?: string}>  $parts
+     * @return array<int, array{index: int, etag: string}>
+     */
+    protected function normalizeParts(array $state, array $parts): array
+    {
+        $expected = count($state['upload_urls']);
+        $normalized = [];
+
+        foreach ($parts as $part) {
+            $index = (int) ($part['index'] ?? -1);
+            $etag = trim((string) ($part['etag'] ?? ''));
+
+            if ($index < 0 || $index >= $expected || $etag === '' || strlen($etag) > 128) {
+                throw new QzyunException('分片 ETag 清单不完整，请重新上传');
+            }
+
+            $normalized[$index] = ['index' => $index, 'etag' => $etag];
+        }
+
+        if (count($normalized) !== $expected) {
+            throw new QzyunException('分片数量不一致（应有 '.$expected.' 片，实际 '.count($normalized).' 片），请重新上传');
+        }
+
+        ksort($normalized);
+
+        return array_values($normalized);
+    }
 
     protected function flushPart(array &$state, int $partIndex, string $bufferFile, int $length): void
     {

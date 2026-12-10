@@ -86,12 +86,20 @@ class UploadController extends Controller
     {
         $data = $request->validate([
             'token' => 'required|string|max:64',
+            'parts' => 'nullable|array|max:2000',
+            'parts.*.index' => 'required_with:parts|integer|min:0',
+            'parts.*.etag' => 'required_with:parts|string|max:128',
         ], [
             'token.required' => '缺少上传任务标识，请重新发起上传',
+            'parts.*.etag.required_with' => '分片 ETag 不能为空',
         ]);
 
         return $this->respond(function () use ($data) {
-            return $this->normalizeFile($this->uploads->complete((string) $data['token'], (int) auth('admin')->id()));
+            return $this->normalizeFile($this->uploads->complete(
+                (string) $data['token'],
+                (int) auth('admin')->id(),
+                $data['parts'] ?? []
+            ));
         }, '上传完成');
     }
 

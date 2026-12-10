@@ -36,7 +36,7 @@
                         <div class="layui-tab-content">
                             <div class="layui-tab-item layui-show">
                                 <div class="layui-form-item">
-                                    <label class="layui-form-label" for="qzChunkMb">切片大小<i class="layui-icon layui-icon-tips field-tips" data-tips="浏览器每次上传的分片大小（MB），需小于服务器 post_max_size；服务端会按云盘要求再聚合"></i></label>
+                                    <label class="layui-form-label" for="qzChunkMb">切片大小<i class="layui-icon layui-icon-tips field-tips" data-tips="回退中继模式下浏览器每次上传的分片大小（MB），需小于服务器 post_max_size；直传模式按云盘分片大小对齐"></i></label>
                                     <div class="layui-input-inline" style="width: 160px;">
                                         <input type="number" name="client_chunk_mb" id="qzChunkMb" class="layui-input" min="1" max="64" value="{{ (int) $settings['client_chunk_mb'] }}">
                                     </div>

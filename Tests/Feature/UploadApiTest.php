@@ -134,7 +134,7 @@ class UploadApiTest extends QzyunTestCase
             && str_contains($request->url(), '/api/v4/file/upload'));
     }
 
-    public function test_分片上传全流程建立会话逐片直传合并回调(): void
+    public function test_分片上传全流程建立会话浏览器直传并合并回调(): void
     {
         $this->ready();
 
@@ -149,29 +149,67 @@ class UploadApiTest extends QzyunTestCase
         $this->assertFalse($init->json('data.instant'));
         $token = (string) $init->json('data.token');
         $this->assertNotSame('', $token);
+        // 直传模式：浏览器的分片大小与云盘分片对齐，直接 PUT 对象存储
+        $this->assertSame('direct', $init->json('data.upload_mode'));
         $this->assertSame(4, $init->json('data.client_chunk_size'));
         $this->assertSame(2, $init->json('data.total_chunks'));
+        $this->assertCount(2, $init->json('data.part_urls'));
 
-        $first = $this->call('POST', '/api/admin/cmspro/qzyun/files/upload/chunk', ['token' => $token, 'index' => 0], [], [], [], 'abcd');
-        $first->assertOk()->assertJsonPath('code', 0);
-        $this->assertSame(1, $first->json('data.parts'));
-        $this->assertFalse($first->json('data.done'));
-
-        $second = $this->call('POST', '/api/admin/cmspro/qzyun/files/upload/chunk', ['token' => $token, 'index' => 1], [], [], [], 'efgh');
-        $second->assertOk()->assertJsonPath('code', 0);
-        $this->assertSame(2, $second->json('data.parts'));
-        $this->assertTrue($second->json('data.done'));
-
-        $complete = $this->postJson('/api/admin/cmspro/qzyun/files/upload/complete', ['token' => $token]);
+        $complete = $this->postJson('/api/admin/cmspro/qzyun/files/upload/complete', [
+            'token' => $token,
+            'parts' => [
+                ['index' => 0, 'etag' => '"etag-1"'],
+                ['index' => 1, 'etag' => '"etag-2"'],
+            ],
+        ]);
         $complete->assertOk()->assertJsonPath('code', 0);
         $this->assertSame('demo.bin', $complete->json('data.name'));
 
-        // 两片直传 + 合并 + 回调都发生过
-        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
-            && str_contains($request->url(), 'partNumber=1'));
+        // 合并与回调由后台完成，分片字节不经过 PHP
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'uploadId=upload-1')
-            && str_contains((string) $request->body(), '<PartNumber>1</PartNumber>'));
+            && str_contains((string) $request->body(), '<PartNumber>1</PartNumber>')
+            && str_contains((string) $request->body(), '<PartNumber>2</PartNumber>')
+            && str_contains((string) $request->body(), 'etag-2'));
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/api/v4/callback/s3/sess-1/secret-1'));
+    }
+
+    public function test_直传模式缺少分片清单时拒绝合并(): void
+    {
+        $this->ready();
+
+        $init = $this->postJson('/api/admin/cmspro/qzyun/files/upload/init', [
+            'uri' => 'cloudreve://my',
+            'name' => 'demo.bin',
+            'size' => 8,
+        ]);
+        $token = (string) $init->json('data.token');
+
+        $complete = $this->postJson('/api/admin/cmspro/qzyun/files/upload/complete', ['token' => $token]);
+
+        $complete->assertOk();
+        $this->assertNotSame(0, $complete->json('code'));
+        $this->assertStringContainsString('上传尚未完成', (string) $complete->json('message'));
+    }
+
+    public function test_分片清单不齐时拒绝合并(): void
+    {
+        $this->ready();
+
+        $init = $this->postJson('/api/admin/cmspro/qzyun/files/upload/init', [
+            'uri' => 'cloudreve://my',
+            'name' => 'demo.bin',
+            'size' => 8,
+        ]);
+        $token = (string) $init->json('data.token');
+
+        $complete = $this->postJson('/api/admin/cmspro/qzyun/files/upload/complete', [
+            'token' => $token,
+            'parts' => [['index' => 0, 'etag' => '"etag-1"']],
+        ]);
+
+        $complete->assertOk();
+        $this->assertNotSame(0, $complete->json('code'));
+        $this->assertStringContainsString('分片数量不一致', (string) $complete->json('message'));
     }
 
     public function test_取消上传通知云盘并丢弃会话(): void

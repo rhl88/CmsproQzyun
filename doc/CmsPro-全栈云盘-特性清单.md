@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.0　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.1　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -25,7 +25,7 @@
 | 下载（单文件直链 / 多选打包） | 右键 / 工具栏 | `GET /files/url`、`GET /files/download` |
 | 预览（图片 / 视频 / 音频 / PDF / 文本） | 双击文件 | `GET /files/preview` |
 | 缩略图（服务端中转，带令牌） | 列表 / 网格 | `GET /files/thumb` |
-| 分片上传 | 上传按钮 / 拖拽 | `POST /files/upload/init|chunk|complete|abort` |
+| 分片上传（浏览器直传对象存储） | 上传按钮 / 拖拽 | `POST /files/upload/init|complete|abort`（直传分片由浏览器 PUT，后台只收 ETag 合并；地址数不匹配时回退 `chunk` 中继） |
 | 目录上传（按相对路径自动建目录） | 「上传目录」按钮 | `POST /files/folder/ensure` + 分片上传 |
 | 覆盖上传（同名文件先移入回收站） | 上传弹窗「覆盖已有文件」 | `POST /files/upload/init` 的 `overwrite`，内部 `DELETE /file` |
 | 获取直链（显示文件名 / 强制下载 / 复制） | 右键「获取直链」 | `POST /files/direct-links`（`PUT /file/source`） |
@@ -125,3 +125,4 @@
 | 41000 | 应用内未分类错误 | 原样返回可读消息 |
 | 50001 | 应用内部异常 | 「操作失败：…」，堆栈只进日志 |
 | 40001 | 请求参数不合法 | 如设置接口用 POST 提交时提示「仅支持 GET / PUT」 |
+
