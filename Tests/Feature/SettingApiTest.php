@@ -23,8 +23,8 @@ class SettingApiTest extends QzyunTestCase
         ]);
 
         $save->assertOk()->assertJsonPath('code', 0);
-        $this->assertSame('grid', Setting::query()->where('key', 'default_view')->value('value'));
-        $this->assertSame('0', Setting::query()->where('key', 'show_thumbnail')->value('value'));
+        $this->assertSame('grid', Setting::query()->where('item_key', 'default_view')->value('value'));
+        $this->assertSame('0', Setting::query()->where('item_key', 'show_thumbnail')->value('value'));
 
         $read = $this->getJson('/api/admin/cmspro/qzyun/settings');
         $read->assertOk()->assertJsonPath('code', 0);
@@ -47,5 +47,28 @@ class SettingApiTest extends QzyunTestCase
 
         $response->assertStatus(422);
         $this->assertSame(0, Setting::query()->count());
+    }
+
+    public function test_其他方法访问设置接口返回json错误而不是500页面(): void
+    {
+        $this->actingAdmin();
+
+        foreach (['post', 'patch'] as $method) {
+            $response = $this->json($method, '/api/admin/cmspro/qzyun/settings', [
+                'client_chunk_mb' => 4,
+            ]);
+
+            $response->assertOk();
+            $this->assertSame(40001, $response->json('code'), $method.' 应返回 40001');
+            $this->assertNotEmpty($response->json('message'));
+            $this->assertStringContainsString('application/json', (string) $response->headers->get('Content-Type'));
+        }
+
+        $this->assertSame(0, Setting::query()->count());
+    }
+
+    public function test_未登录访问设置接口返回401(): void
+    {
+        $this->getJson('/api/admin/cmspro/qzyun/settings')->assertStatus(401);
     }
 }

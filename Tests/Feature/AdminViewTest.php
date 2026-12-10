@@ -45,6 +45,10 @@ class AdminViewTest extends QzyunTestCase
         $response->assertOk();
         $response->assertSee('qzShareTable', false);
         $response->assertSee('复制链接', false);
+        // 游标分页：完整 page 配置（客户端分页）+ 服务端「加载更多」
+        $response->assertSee("layout: ['count', 'prev', 'page', 'next', 'limit']", false);
+        $response->assertSee('qzShareMore', false);
+        $response->assertSee('next_page_token', false);
     }
 
     public function test_设置页底部保存栏固定贴底(): void
@@ -57,6 +61,26 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('qz-bottom-bar', false);
         $response->assertSee('position: fixed', false);
         $response->assertSee('保存设置', false);
+        // I35：表单提交按钮走 lay-submit + lay-filter
+        $response->assertSee('lay-submit', false);
+        $response->assertSee('lay-filter="qzSettingSave"', false);
+        $response->assertSee("form.on('submit(qzSettingSave)'", false);
         $response->assertDontSee('layui-word-aux', false);
+    }
+
+    public function test_文件页操作项使用真实按钮且带异步loading(): void
+    {
+        $this->actingAdmin();
+
+        $response = $this->get('/admin/cmspro/qzyun/files');
+
+        $response->assertOk();
+        // C19：视图切换与右键菜单不再用 span/div 模拟按钮
+        $response->assertSee('<button type="button" class="qz-view-btn', false);
+        $response->assertSee('<button type="button" class="qz-menu-item', false);
+        $response->assertDontSee('<span class="qz-view-btn', false);
+        $response->assertDontSee('<div class="qz-menu-item', false);
+        // I9：统一 api() 带 layer.load
+        $response->assertSee('layer.load(1', false);
     }
 }
