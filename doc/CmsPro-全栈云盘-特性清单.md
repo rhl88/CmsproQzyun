@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.0.1　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.0　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -16,7 +16,8 @@
 | 用表单参数试登录（不落库） | 账号管理弹窗「测试登录」 | `POST /connections/test` |
 | 目录浏览与路径栏 | 文件管理 | `GET /files` |
 | 当前目录内筛选 | 文件管理搜索框 | 前端过滤（云盘未开启搜索接口） |
-| 新建文件夹 / 新建空文件 | 文件管理工具栏 | `POST /files/folder`、`POST /files/file` |
+| 分类视图（图片 / 视频 / 音乐 / 文档） | 文件管理顶部「全部分类」下拉 | `GET /files?category=image`（拼 `?category=` 到根 URI） |
+| 新建文件夹 / 新建文件（空、Markdown、文本模板） | 文件管理工具栏 | `POST /files/folder`、`POST /files/file`（content 走 `PUT /file/content`） |
 | 重命名 | 右键菜单 / 属性 | `POST /files/rename` |
 | 移动、复制 | 目录选择器 | `POST /files/move` |
 | 删除（软删除进回收站） | 工具栏 / 右键 | `DELETE /files` |
@@ -25,6 +26,15 @@
 | 预览（图片 / 视频 / 音频 / PDF / 文本） | 双击文件 | `GET /files/preview` |
 | 缩略图（服务端中转，带令牌） | 列表 / 网格 | `GET /files/thumb` |
 | 分片上传 | 上传按钮 / 拖拽 | `POST /files/upload/init|chunk|complete|abort` |
+| 目录上传（按相对路径自动建目录） | 「上传目录」按钮 | `POST /files/folder/ensure` + 分片上传 |
+| 覆盖上传（同名文件先移入回收站） | 上传弹窗「覆盖已有文件」 | `POST /files/upload/init` 的 `overwrite`，内部 `DELETE /file` |
+| 获取直链（显示文件名 / 强制下载 / 复制） | 右键「获取直链」 | `POST /files/direct-links`（`PUT /file/source`） |
+| 管理直链（列表、访问次数、复制、删除） | 右键「管理直链」 | `GET /files/direct-links`、`DELETE /files/direct-links/{id}` |
+| 标签（多标签、颜色、清除） | 右键「标签」 | `POST /files/metadata`（`tag:<名称>` 元数据） |
+| 自定义图标（emoji + 颜色） | 右键「自定义图标」 | `POST /files/metadata`（`customize:emoji`、`customize:icon_color`） |
+| 版本管理（历史版本、设为当前、删除） | 右键「版本管理」 | `GET /files/versions`、`POST /files/versions/current`、`DELETE /files/versions` |
+| 活动记录（访问 / 直链 / 内容更新，游标加载更多） | 右键「活动记录」 | `GET /files/activities` |
+| 重置缩略图 | 右键「重置缩略图」 | `POST /files/metadata`（移除 `thumb:disabled`） |
 | 容量统计 | 文件管理底部 | `GET /capacity` |
 | 创建分享（密码、有效期、下载次数） | 右键「分享」 | `POST /shares` |
 | 分享列表、复制链接、打开、取消 | 分享管理 | `GET /shares`、`DELETE /shares/{id}` |
@@ -54,7 +64,8 @@
 | GET | `/files/info` | 单条目详情 |
 | GET | `/files/trash` | 回收站 |
 | POST | `/files/folder` | 新建目录（`uri` + `name`） |
-| POST | `/files/file` | 新建空文件 |
+| POST | `/files/folder/ensure` | 逐级补齐目录（上传目录用，`uri` + `names[]`） |
+| POST | `/files/file` | 新建文件（可选 `content` 写入模板内容） |
 | POST | `/files/rename` | 重命名（`uri` + `new_name`） |
 | POST | `/files/move` | 移动 / 复制（`uris` + `dst` + `copy`） |
 | DELETE | `/files` | 删除（`uris`，可选 `hard`） |
@@ -65,7 +76,15 @@
 | GET | `/files/preview` | 预览地址 |
 | GET | `/files/thumb` | 缩略图二进制 |
 | GET | `/capacity` | 容量 |
-| POST | `/files/upload/init` | 建上传会话 |
+| GET | `/files/direct-links` | 直链列表（含访问次数、创建时间） |
+| POST | `/files/direct-links` | 生成 / 取回直链（`PUT /file/source`） |
+| DELETE | `/files/direct-links/{id}` | 删除直链 |
+| POST | `/files/metadata` | 标签 / 自定义图标 / 重置缩略图（`tags`、`color`、`emoji`、`reset_thumb`） |
+| GET | `/files/versions` | 版本列表（当前版本 + 历史实体） |
+| POST | `/files/versions/current` | 设为当前版本（`uri` + `version`） |
+| DELETE | `/files/versions` | 删除历史版本（`uri` + `version`） |
+| GET | `/files/activities` | 活动记录（游标 `next_page_token`） |
+| POST | `/files/upload/init` | 建上传会话（`overwrite=1` 时先删除同名旧文件） |
 | POST | `/files/upload/chunk` | 上传一个浏览器分片 |
 | POST | `/files/upload/complete` | 合并分片 + 回调落库 |
 | POST | `/files/upload/abort` | 取消会话 |
