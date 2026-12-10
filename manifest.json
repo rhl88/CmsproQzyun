@@ -1,0 +1,66 @@
+{
+    "id": "cmspro.qzyun",
+    "name": "全栈云盘",
+    "description": "对接全栈云盘（Cloudreve v4）站点：后台配置站点地址与账号密码后模拟登录，自动维护令牌；提供文件浏览、上传、下载、预览、重命名、移动复制、回收站、分享、容量统计等与云盘一致的操作。",
+    "version": "1.0.0",
+    "author": "CmsPro",
+    "author_url": "https://www.cmspro.cn",
+    "icon": "fa fa-cloud",
+    "type": "storage",
+    "require": {
+        "php": ">=8.3",
+        "cmspro": ">=5.0.0"
+    },
+    "dependencies": {
+        "app_ids": [],
+        "versions": {}
+    },
+    "providers": [
+        "ServiceProvider"
+    ],
+    "install": "Install",
+    "menus": [
+        {
+            "code": "admin_cmspro_qzyun",
+            "title": "全栈云盘",
+            "icon": "fa fa-cloud",
+            "order": 217,
+            "children": [
+                {
+                    "code": "admin_cmspro_qzyun_files",
+                    "title": "文件管理",
+                    "icon": "fa fa-folder-open",
+                    "path": "/admin/cmspro/qzyun/files",
+                    "order": 1
+                },
+                {
+                    "code": "admin_cmspro_qzyun_connections",
+                    "title": "账号管理",
+                    "icon": "fa fa-key",
+                    "path": "/admin/cmspro/qzyun/connections",
+                    "order": 2
+                },
+                {
+                    "code": "admin_cmspro_qzyun_shares",
+                    "title": "分享管理",
+                    "icon": "fa fa-share-alt",
+                    "path": "/admin/cmspro/qzyun/shares",
+                    "order": 3
+                },
+                {
+                    "code": "admin_cmspro_qzyun_settings",
+                    "title": "应用设置",
+                    "icon": "fa fa-cog",
+                    "path": "/admin/cmspro/qzyun/settings",
+                    "order": 4
+                }
+            ]
+        }
+    ],
+    "permissions": [
+        { "code": "cmspro.qzyun.manage", "name": "全栈云盘文件管理" },
+        { "code": "cmspro.qzyun.connection", "name": "全栈云盘账号管理" },
+        { "code": "cmspro.qzyun.share", "name": "全栈云盘分享管理" },
+        { "code": "cmspro.qzyun.setting", "name": "全栈云盘应用设置" }
+    ]
+}

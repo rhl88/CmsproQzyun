@@ -1,0 +1,228 @@
+{{-- 文件管理主体：路径导航 + 工具栏 + 列表/网格视图 + 右键菜单 + 弹窗容器 --}}
+<style>
+    .qz-bar { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+    .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 12px; color: #5f5f5f; }
+    .qz-crumb { flex: 1; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; white-space: nowrap; }
+    .qz-crumb-item { font-size: 12px; color: #5f5f5f; cursor: pointer; }
+    .qz-crumb-item:hover { color: var(--global-primary-color); }
+    .qz-crumb-item.current { color: var(--global-primary-color); font-weight: 600; cursor: default; }
+    .qz-crumb-sep { color: #5f5f5f; opacity: .6; padding: 0 5px; }
+
+    .qz-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; }
+    .qz-toolbar .layui-btn-container { margin-bottom: 0; }
+    .qz-toolbar .layui-btn { margin-right: 5px; }
+    .qz-toolbar-right { display: flex; align-items: center; gap: 10px; }
+    .qz-capacity { font-size: 12px; color: #5f5f5f; white-space: nowrap; }
+    .qz-capacity b { color: var(--global-primary-color); font-weight: 600; }
+    .qz-view-switch { display: inline-flex; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
+    .qz-view-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; background: #fff; color: #5f5f5f; cursor: pointer; }
+    .qz-view-btn.active { background: var(--global-primary-color); color: #fff; }
+
+    .qz-table-wrap { border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
+    .qz-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .qz-table th { background: whitesmoke; color: #5f5f5f; font-weight: 400; text-align: left; padding: 10px; border-bottom: 1px solid #e6e6e6; white-space: nowrap; }
+    .qz-table th.sortable { cursor: pointer; }
+    .qz-table th.sortable:hover { color: var(--global-primary-color); }
+    .qz-table td { padding: 8px 10px; border-bottom: 1px solid #f2f2f2; color: #5f5f5f; vertical-align: middle; }
+    .qz-table tr:hover td { background: #fafafa; }
+    .qz-table tr.selected td { background: #f0f7ff; }
+    .qz-check { width: 16px; height: 16px; vertical-align: middle; cursor: pointer; }
+    .qz-name { display: flex; align-items: center; gap: 10px; cursor: pointer; color: #5f5f5f; }
+    .qz-name.dir { color: var(--global-primary-color); font-weight: 600; }
+    .qz-name .fa { width: 16px; text-align: center; }
+    .qz-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
+    .qz-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid #eee; background: #fff; }
+    .qz-act { margin-right: 8px; color: var(--global-primary-color); cursor: pointer; }
+    .qz-act.danger { color: #ff5722; }
+
+    .qz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; padding: 15px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); }
+    .qz-card { border: 1px solid #eee; border-radius: var(--global-border-radius); overflow: hidden; cursor: pointer; background: #fff; }
+    .qz-card:hover { border-color: var(--global-primary-color); box-shadow: 0 5px 15px rgba(0,0,0,.08); }
+    .qz-card.selected { border-color: var(--global-primary-color); background: #f0f7ff; }
+    .qz-card-thumb { height: 100px; display: flex; align-items: center; justify-content: center; background: #fafafa; }
+    .qz-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .qz-card-thumb .fa { font-size: 32px; color: #999; }
+    .qz-card-name { padding: 8px 10px; font-size: 12px; color: #5f5f5f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-card.dir .qz-card-name { color: var(--global-primary-color); font-weight: 600; }
+
+    .qz-empty { text-align: center; padding: 50px 0; color: #5f5f5f; font-size: 12px; }
+    .qz-empty .fa { font-size: 48px; color: #999; display: block; margin-bottom: 10px; }
+
+    .qz-footer { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 10px; border: 1px solid #e6e6e6; border-top: none; border-radius: 0 0 var(--global-border-radius) var(--global-border-radius); font-size: 12px; color: #5f5f5f; }
+    .qz-footer .qz-selected { color: var(--global-primary-color); margin-left: 10px; }
+
+    .qz-menu { display: none; position: fixed; min-width: 150px; padding: 5px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 9999; }
+    .qz-menu-item { height: 30px; line-height: 30px; padding: 0 15px; font-size: 12px; color: #5f5f5f; cursor: pointer; white-space: nowrap; }
+    .qz-menu-item:hover { background: whitesmoke; color: var(--global-primary-color); }
+    .qz-menu-item.danger { color: #ff5722; }
+    .qz-menu-sep { height: 1px; margin: 5px 0; background: #e6e6e6; }
+
+    .qz-drop-area { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 130px; border: 1px dashed #e6e6e6; border-radius: var(--global-border-radius); color: #5f5f5f; cursor: pointer; }
+    .qz-drop-area:hover, .qz-drop-area.drag-over { border-color: var(--global-primary-color); color: var(--global-primary-color); background: whitesmoke; }
+    .qz-upload-list { max-height: 210px; overflow-y: auto; margin-top: 10px; font-size: 12px; color: #5f5f5f; }
+    .qz-upload-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f2f2f2; }
+    .qz-upload-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-upload-state { color: #999; white-space: nowrap; }
+    .qz-upload-state.ok { color: #16b777; }
+    .qz-upload-state.err { color: #ff5722; }
+
+    .qz-info-table { width: 100%; font-size: 12px; color: #5f5f5f; }
+    .qz-info-table td { padding: 8px; border-bottom: 1px solid #f2f2f2; word-break: break-all; }
+    .qz-info-table td:first-child { width: 90px; color: #999; }
+
+    .qz-preview { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #000; }
+    .qz-preview img, .qz-preview video { max-width: 100%; max-height: 100%; }
+    .qz-preview audio { width: 80%; }
+    .qz-preview iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+
+    .qz-picker-bar { display: flex; align-items: center; gap: 10px; padding: 0 0 10px 0; }
+    .qz-picker-crumb { flex: 1; font-size: 12px; color: #5f5f5f; overflow: hidden; white-space: nowrap; }
+    .qz-picker-crumb a:hover { color: var(--global-primary-color); }
+    .qz-picker-list { height: 300px; overflow-y: auto; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); }
+    .qz-picker-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 12px; color: #5f5f5f; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
+    .qz-picker-row:hover { background: #f0f7ff; color: var(--global-primary-color); }
+
+    .qz-share-url { display: flex; gap: 10px; margin-top: 10px; }
+    .qz-share-url input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 12px; }
+</style>
+
+<div class="qz-bar">
+    <select id="qzConnection" class="qz-select" lay-ignore aria-label="云盘账号"></select>
+    <div class="qz-crumb" id="qzCrumb"></div>
+    <input type="text" id="qzFilter" class="qz-select" style="width:180px;" placeholder="在当前目录筛选" autocomplete="off" aria-label="在当前目录筛选">
+    <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzRefresh" title="刷新"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+</div>
+
+<div class="qz-toolbar">
+    <div class="layui-btn-container">
+        <button type="button" class="layui-btn layui-btn-sm" id="qzUpload" data-permission="cmspro.qzyun.manage"><i class="fa fa-upload" aria-hidden="true"></i> 上传</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFolder" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-o" aria-hidden="true"></i> 新建文件夹</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFile" data-permission="cmspro.qzyun.manage"><i class="fa fa-file-o" aria-hidden="true"></i> 新建文件</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzTrashBtn"><i class="fa fa-trash-o" aria-hidden="true"></i> 回收站</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzRestoreBtn" style="display:none;" data-permission="cmspro.qzyun.manage"><i class="fa fa-undo" aria-hidden="true"></i> 还原</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" id="qzPurgeBtn" style="display:none;" data-permission="cmspro.qzyun.manage"><i class="fa fa-times" aria-hidden="true"></i> 彻底删除</button>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" id="qzEmptyTrash" style="display:none;" data-permission="cmspro.qzyun.manage">清空回收站</button>
+    </div>
+    <div class="qz-toolbar-right">
+        <span class="qz-capacity" id="qzCapacity"></span>
+        <div class="qz-view-switch">
+            <span class="qz-view-btn active" id="qzViewList" title="列表视图"><i class="fa fa-list" aria-hidden="true"></i></span>
+            <span class="qz-view-btn" id="qzViewGrid" title="网格视图"><i class="fa fa-th-large" aria-hidden="true"></i></span>
+        </div>
+    </div>
+</div>
+
+<div class="qz-table-wrap" id="qzTableWrap">
+    <table class="qz-table">
+        <thead>
+        <tr>
+            <th style="width:40px;"><input type="checkbox" class="qz-check" id="qzCheckAll" aria-label="全选"></th>
+            <th class="sortable" data-sort="name" style="min-width:240px;">名称 <i class="fa" id="qzSortName" aria-hidden="true"></i></th>
+            <th class="sortable" data-sort="size" style="width:110px;">大小 <i class="fa" id="qzSortSize" aria-hidden="true"></i></th>
+            <th class="sortable" data-sort="updated_at" style="width:170px;">修改时间 <i class="fa" id="qzSortTime" aria-hidden="true"></i></th>
+            <th style="width:190px;">操作</th>
+        </tr>
+        </thead>
+        <tbody id="qzTableBody"></tbody>
+    </table>
+</div>
+
+<div class="qz-grid" id="qzGrid" style="display:none;"></div>
+
+<div class="qz-empty" id="qzEmpty" style="display:none;">
+    <i class="fa fa-folder-open-o" aria-hidden="true"></i>
+    <div>该目录下暂无文件</div>
+</div>
+
+<div class="qz-footer">
+    <div>共 <b id="qzStatDirs">0</b> 个目录，<b id="qzStatFiles">0</b> 个文件，合计 <b id="qzStatSize">0 B</b><span class="qz-selected" id="qzStatSelected"></span></div>
+    <div>
+        <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" id="qzBatchDownload" style="display:none;">批量下载</button>
+        <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" id="qzBatchMove" style="display:none;" data-permission="cmspro.qzyun.manage">移动到</button>
+        <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" id="qzBatchCopy" style="display:none;" data-permission="cmspro.qzyun.manage">复制到</button>
+        <button type="button" class="layui-btn layui-btn-xs layui-btn-danger" id="qzBatchDelete" style="display:none;" data-permission="cmspro.qzyun.manage">删除</button>
+    </div>
+</div>
+
+<div class="qz-menu" id="qzMenu">
+    <div class="qz-menu-item" data-for="row" data-action="open">打开 / 预览</div>
+    <div class="qz-menu-item" data-for="row" data-action="download">下载</div>
+    <div class="qz-menu-item" data-for="row" data-action="share" data-permission="cmspro.qzyun.share">创建分享</div>
+    <div class="qz-menu-sep" data-for="row"></div>
+    <div class="qz-menu-item" data-for="row" data-action="rename" data-permission="cmspro.qzyun.manage">重命名</div>
+    <div class="qz-menu-item" data-for="row" data-action="move" data-permission="cmspro.qzyun.manage">移动到</div>
+    <div class="qz-menu-item" data-for="row" data-action="copy" data-permission="cmspro.qzyun.manage">复制到</div>
+    <div class="qz-menu-item danger" data-for="row" data-action="delete" data-permission="cmspro.qzyun.manage">删除</div>
+    <div class="qz-menu-item" data-for="row" data-action="restore" data-permission="cmspro.qzyun.manage">还原</div>
+    <div class="qz-menu-item danger" data-for="row" data-action="purge" data-permission="cmspro.qzyun.manage">彻底删除</div>
+    <div class="qz-menu-sep" data-for="row"></div>
+    <div class="qz-menu-item" data-for="row" data-action="info">属性</div>
+    <div class="qz-menu-sep" data-for="blank"></div>
+    <div class="qz-menu-item" data-for="blank" data-action="refresh">刷新</div>
+    <div class="qz-menu-item" data-for="blank" data-action="upload" data-permission="cmspro.qzyun.manage">上传文件</div>
+    <div class="qz-menu-item" data-for="blank" data-action="mkdir" data-permission="cmspro.qzyun.manage">新建文件夹</div>
+</div>
+
+<div id="qzUploadBox" style="display:none; padding:15px;">
+    <div class="qz-drop-area" id="qzDropArea">
+        <i class="fa fa-cloud-upload fa-3x" aria-hidden="true"></i>
+        <p style="margin:5px 0 0;">点击或拖拽文件到此处，支持多文件</p>
+        <p style="margin:5px 0 0;" id="qzUploadHint"></p>
+    </div>
+    <div class="qz-upload-list" id="qzUploadList"></div>
+    <input type="file" id="qzFileInput" multiple style="display:none;" aria-label="选择要上传的文件">
+</div>
+
+<div id="qzPreviewBox" style="display:none; width:100%; height:100%;"></div>
+
+<div id="qzInfoBox" style="display:none; padding:15px;">
+    <table class="qz-info-table" id="qzInfoTable"></table>
+</div>
+
+<div id="qzShareBox" style="display:none; padding:15px;">
+    <form class="layui-form" id="qzShareForm" lay-filter="qzShareForm" action="">
+        <div class="layui-form-item">
+            <label class="layui-form-label">分享文件</label>
+            <div class="layui-input-block">
+                <input type="text" class="layui-input" id="qzShareName" readonly>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">访问密码<i class="layui-icon layui-icon-tips field-tips" data-tips="留空表示无密码访问；填写后访问者需输入密码"></i></label>
+            <div class="layui-input-block">
+                <input type="text" class="layui-input" id="qzSharePassword" maxlength="32" placeholder="留空为公开访问" autocomplete="off">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">有效期<i class="layui-icon layui-icon-tips field-tips" data-tips="单位：天；填 0 表示长期有效"></i></label>
+            <div class="layui-input-block">
+                <input type="number" class="layui-input" id="qzShareExpire" min="0" max="3650" value="7">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">下载次数<i class="layui-icon layui-icon-tips field-tips" data-tips="限制通过该分享下载的次数；0 表示不限制"></i></label>
+            <div class="layui-input-block">
+                <input type="number" class="layui-input" id="qzShareDownloads" min="0" value="0">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">私密分享</label>
+            <div class="layui-input-block">
+                <input type="checkbox" id="qzSharePrivate" lay-skin="switch" lay-text="是|否">
+            </div>
+        </div>
+        <div class="qz-share-url" id="qzShareResult" style="display:none;">
+            <input type="text" id="qzShareUrl" readonly>
+            <button type="button" class="layui-btn layui-btn-sm" id="qzShareCopy">复制</button>
+        </div>
+    </form>
+</div>
+
+<div id="qzPickerBox" style="display:none; padding:15px;">
+    <div class="qz-picker-bar">
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzPickerUp"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
+        <div class="qz-picker-crumb" id="qzPickerCrumb"></div>
+        <button type="button" class="layui-btn layui-btn-sm" id="qzPickerChoose">选择此文件夹</button>
+    </div>
+    <div class="qz-picker-list" id="qzPickerList"></div>
+</div>

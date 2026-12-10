@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Apps\CmsproQzyun\Tests\Feature;
+
+use App\Apps\CmsproQzyun\Tests\QzyunTestCase;
+
+/**
+ * 后台四个页面：可正常渲染且包含关键交互标记（UI 规范要点随页面一起回归）。
+ */
+class AdminViewTest extends QzyunTestCase
+{
+    public function test_文件管理页渲染文件管理器(): void
+    {
+        $this->actingAdmin();
+
+        $response = $this->get('/admin/cmspro/qzyun/files');
+
+        $response->assertOk();
+        $response->assertSee('window.QZFiles', false);
+        $response->assertSee('qz-toolbar', false);
+        $response->assertSee('qzFilter', false);
+    }
+
+    public function test_账号管理页含站点筛选与表单片段(): void
+    {
+        $this->actingAdmin();
+
+        $response = $this->get('/admin/cmspro/qzyun/connections');
+
+        $response->assertOk();
+        $response->assertSee('qzConnTable', false);
+        $response->assertSee('全部站点', false);
+        $response->assertSee('qzConnForm', false);
+        // 字段说明只由 field-tips 承载
+        $response->assertSee('field-tips', false);
+        $response->assertDontSee('layui-word-aux', false);
+    }
+
+    public function test_分享管理页可渲染(): void
+    {
+        $this->actingAdmin();
+
+        $response = $this->get('/admin/cmspro/qzyun/shares');
+
+        $response->assertOk();
+        $response->assertSee('qzShareTable', false);
+        $response->assertSee('复制链接', false);
+    }
+
+    public function test_设置页底部保存栏固定贴底(): void
+    {
+        $this->actingAdmin();
+
+        $response = $this->get('/admin/cmspro/qzyun/settings');
+
+        $response->assertOk();
+        $response->assertSee('qz-bottom-bar', false);
+        $response->assertSee('position: fixed', false);
+        $response->assertSee('保存设置', false);
+        $response->assertDontSee('layui-word-aux', false);
+    }
+}

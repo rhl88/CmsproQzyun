@@ -1,0 +1,15 @@
+# 应用打包导出排除清单（目录项必须带尾部斜杠）
+.git/
+.gitignore
+Tests/
+tests/
+Assets/src/
+node_modules/
+*.bak
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+icon-preview.html
+.idea/
+.vscode/
