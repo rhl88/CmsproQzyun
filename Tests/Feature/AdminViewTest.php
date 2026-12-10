@@ -27,7 +27,10 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('data-action="tags"', false);
         $response->assertSee('data-action="versions"', false);
         $response->assertSee('data-action="activities"', false);
-        $response->assertSee('qzUploadOverwrite', false);
+        // 1.1.2：右下角上传队列（拖拽上传、进度、并行、覆盖开关）
+        $response->assertSee('qzUploadPanel', false);
+        $response->assertSee('qzUpOverwrite', false);
+        $response->assertSee('qzDropOverlay', false);
     }
 
     public function test_账号管理页含站点筛选与表单片段(): void

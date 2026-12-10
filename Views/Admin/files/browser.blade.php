@@ -59,12 +59,40 @@
 
     .qz-drop-area { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 130px; border: 1px dashed #e6e6e6; border-radius: var(--global-border-radius); color: #5f5f5f; cursor: pointer; }
     .qz-drop-area:hover, .qz-drop-area.drag-over { border-color: var(--global-primary-color); color: var(--global-primary-color); background: whitesmoke; }
-    .qz-upload-list { max-height: 210px; overflow-y: auto; margin-top: 10px; font-size: 13px; color: #5f5f5f; }
-    .qz-upload-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f2f2f2; }
-    .qz-upload-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .qz-upload-state { color: #999; white-space: nowrap; }
-    .qz-upload-state.ok { color: #16b777; }
-    .qz-upload-state.err { color: #ff5722; }
+
+    /* 右下角上传队列（对齐云盘网页端体验） */
+    .qz-up-panel { position: fixed; right: 24px; bottom: 24px; z-index: 10050; width: 380px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e6e6e6; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+    .qz-up-head { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 8px 0 16px; border-bottom: 1px solid #f2f2f2; }
+    .qz-up-title { font-size: 14px; font-weight: 600; color: #333; }
+    .qz-up-title span { margin-left: 6px; font-weight: 400; color: #999; font-size: 12px; }
+    .qz-up-actions { display: flex; align-items: center; gap: 2px; }
+    .qz-up-actions button { width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: #5f5f5f; font-size: 16px; line-height: 30px; cursor: pointer; border-radius: 4px; }
+    .qz-up-actions button:hover { background: whitesmoke; color: var(--global-primary-color); }
+    .qz-up-body { max-height: 320px; overflow-y: auto; }
+    .qz-up-body.collapsed { display: none; }
+    .qz-up-item { padding: 10px 16px; border-bottom: 1px solid #f7f7f7; }
+    .qz-up-line { display: flex; align-items: center; gap: 10px; }
+    .qz-up-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #333; }
+    .qz-up-state { flex: none; font-size: 12px; color: #999; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-up-state.err { max-width: 230px; color: #ff5722; white-space: normal; text-align: right; line-height: 1.35; }
+    .qz-up-state.ok { color: #16b777; }
+    .qz-up-x { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #bbb; font-size: 16px; line-height: 20px; cursor: pointer; }
+    .qz-up-x:hover { color: #ff5722; }
+    .qz-up-bar { height: 3px; margin-top: 8px; background: #f2f2f2; border-radius: 2px; overflow: hidden; }
+    .qz-up-bar i { display: block; height: 100%; width: 0; background: var(--global-primary-color); transition: width .2s linear; }
+    .qz-up-item.ok .qz-up-bar i { background: #16b777; }
+    .qz-up-item.err .qz-up-bar i { background: #ff5722; }
+    .qz-up-menu { position: absolute; right: 12px; bottom: 46px; z-index: 2; min-width: 210px; padding: 6px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+    .qz-up-menu button { display: block; width: 100%; height: 32px; padding: 0 14px; border: 0; background: transparent; text-align: left; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; }
+    .qz-up-menu button:hover { background: whitesmoke; color: var(--global-primary-color); }
+    .qz-up-menu .qz-up-sep { height: 1px; margin: 5px 0; background: #f2f2f2; }
+    .qz-up-menu .qz-up-radio { display: inline-block; width: auto; height: 26px; line-height: 24px; padding: 0 10px; margin: 0 4px 4px; border: 1px solid #e6e6e6; border-radius: 4px; text-align: center; }
+    .qz-up-menu .qz-up-radio.active { border-color: var(--global-primary-color); color: var(--global-primary-color); }
+    .qz-up-hint { padding: 6px 14px 10px; font-size: 12px; color: #999; }
+
+    .qz-drop-overlay { position: fixed; inset: 0; z-index: 10040; display: none; align-items: center; justify-content: center; background: rgba(64,115,255,.08); border: 2px dashed var(--global-primary-color); pointer-events: none; }
+    .qz-drop-overlay.show { display: flex; }
+    .qz-drop-overlay div { padding: 18px 28px; background: #fff; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.15); font-size: 15px; color: var(--global-primary-color); }
 
     .qz-info-table { width: 100%; font-size: 13px; color: #5f5f5f; }
     .qz-info-table td { padding: 8px; border-bottom: 1px solid #f2f2f2; word-break: break-all; }
@@ -194,20 +222,33 @@
     <button type="button" class="qz-menu-item" data-for="blank" data-action="mkdir" data-permission="cmspro.qzyun.manage">新建文件夹</button>
 </div>
 
-<div id="qzUploadBox" style="display:none; padding:15px;">
-    <div class="qz-drop-area" id="qzDropArea">
-        <i class="fa fa-cloud-upload fa-3x" aria-hidden="true"></i>
-        <p style="margin:5px 0 0;">点击或拖拽文件到此处，支持多文件</p>
-        <p style="margin:5px 0 0;" id="qzUploadHint"></p>
+<div class="qz-drop-overlay" id="qzDropOverlay"><div>松开鼠标上传到「<span id="qzDropTarget"></span>」</div></div>
+
+<div class="qz-up-panel" id="qzUploadPanel" style="display:none;">
+    <div class="qz-up-head">
+        <span class="qz-up-title">上传队列 <span id="qzUpCount"></span></span>
+        <div class="qz-up-actions">
+            <button type="button" id="qzUpMore" title="更多操作" aria-label="更多操作">&#8943;</button>
+            <button type="button" id="qzUpAdd" title="添加新文件" aria-label="添加新文件">&#65291;</button>
+            <button type="button" id="qzUpToggle" title="展开 / 折叠队列" aria-label="展开 / 折叠队列">&#8964;</button>
+            <button type="button" id="qzUpClose" title="关闭" aria-label="关闭">&#10005;</button>
+        </div>
     </div>
-    <div class="qz-upload-list" id="qzUploadList"></div>
-    <div class="qz-direct-opts" style="margin-top:10px;">
-        <label><input type="checkbox" id="qzUploadOverwrite"> 覆盖已有文件（旧文件移入回收站，可还原）</label>
-        <span style="color:#999;">目录上传会按相对路径自动建目录</span>
+    <div class="qz-up-menu" id="qzUpMenu" style="display:none;">
+        <button type="button" data-up="overwrite" id="qzUpOverwrite">覆盖已有文件</button>
+        <button type="button" data-up="hide-done" id="qzUpHideDone">隐藏已完成任务</button>
+        <div class="qz-up-sep"></div>
+        <button type="button" data-up="clear-done">清除已完成任务</button>
+        <button type="button" data-up="retry-failed">重试所有失败任务</button>
+        <div class="qz-up-sep"></div>
+        <div class="qz-up-hint">并行数量</div>
+        <button type="button" class="qz-up-radio" data-up="conc" data-n="1">1</button><button type="button" class="qz-up-radio active" data-up="conc" data-n="2">2</button><button type="button" class="qz-up-radio" data-up="conc" data-n="3">3</button>
     </div>
-    <input type="file" id="qzFileInput" multiple style="display:none;" aria-label="选择要上传的文件">
-    <input type="file" id="qzDirInput" webkitdirectory directory multiple style="display:none;" aria-label="选择要上传的目录">
+    <div class="qz-up-body" id="qzUpList"></div>
 </div>
+
+<input type="file" id="qzFileInput" multiple style="display:none;" aria-label="选择要上传的文件">
+<input type="file" id="qzDirInput" webkitdirectory directory multiple style="display:none;" aria-label="选择要上传的目录">
 
 <div id="qzDirectBox" style="display:none; padding:15px;"></div>
 <div id="qzLinkBox" style="display:none; padding:15px;"></div>

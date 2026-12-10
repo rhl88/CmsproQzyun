@@ -4,8 +4,8 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.1.1 |
-| 文档版本 | 1.1.1 |
+| 应用版本 | 1.1.2 |
+| 文档版本 | 1.1.2 |
 | 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
@@ -35,6 +35,7 @@
 | 直链、打包下载、缩略图中转 | `QzyunClient::urls/thumbResponse()` + `FileController` |
 | S3 分片上传（建会话 → 浏览器直传预签名分片 → 合并 → 回调落库；地址数不匹配时回退服务端中继） | `Services/UploadService.php`、`QzyunClient` |
 | 上传建会话重试（cURL 52 空响应自动重试 + 浏览器 UA / Origin / Referer） | `QzyunClient::createUploadSession()`、`browserHeaders()` |
+| 拖拽上传与右下角上传队列（进度、速度、并行 1–3、取消、重试、覆盖开关、隐藏/清除已完成） | `Views/Admin/files/script.blade.php` 上传段 |
 | 分享创建（含密码、有效期）与列表、取消 | `ShareController`、`QzyunClient::createShare/deleteShare` |
 | 容量统计（已用 / 总量 / 百分比） | `FileController::capacityOf()` |
 | 应用设置（切片大小、单文件上限、每页条数、默认视图、缩略图开关） | `SettingController`、`SettingService` |
@@ -88,7 +89,7 @@ CmsproQzyun/
 php artisan test app/Apps/CmsproQzyun/Tests
 ```
 
-当前结果：**82 项通过 / 405 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 75 项覆盖连接 CRUD 与登录回写、站点聚合与筛选、多账号隔离、文件浏览与全部文件操作接口、分片上传全流程、分享游标分页与创建取消、设置读写与方法兜底、校验契约、四个页面渲染）。
+当前结果：**82 项通过 / 407 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 75 项覆盖连接 CRUD 与登录回写、站点聚合与筛选、多账号隔离、文件浏览与全部文件操作接口、分片上传全流程、分享游标分页与创建取消、设置读写与方法兜底、校验契约、四个页面渲染）。
 
 ## 已知限制
 
