@@ -4,8 +4,8 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.1.4 |
-| 文档版本 | 1.1.4 |
+| 应用版本 | 1.1.5 |
+| 文档版本 | 1.1.5 |
 | 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
@@ -35,11 +35,18 @@
 | 直链、打包下载、缩略图中转 | `QzyunClient::urls/thumbResponse()` + `FileController` |
 | S3 分片上传（建会话 → 浏览器直传预签名分片 → 合并 → 回调落库；地址数不匹配时回退服务端中继） | `Services/UploadService.php`、`QzyunClient` |
 | 上传建会话重试（cURL 52 空响应自动重试 + 浏览器 UA / Origin / Referer） | `QzyunClient::createUploadSession()`、`browserHeaders()` |
-| 拖拽上传与右下角上传队列（进度、速度、并行 1–3、取消、重试、覆盖开关、隐藏/清除已完成） | `Views/Admin/files/script.blade.php` 上传段 |
+| 拖拽上传与右下角上传队列（进度、速度、剩余时间、并行 1–3、取消、重试、覆盖开关、隐藏/清除已完成） | `Views/Admin/files/script.blade.php` 上传段 |
+| 上传合并失败自愈（合并重试 2 次 → 整单重传 1 次 → 报错） | `upComplete()`、`upReupload()` |
+| 断点续传（同页面内会话有效时只补传剩余分片） | `upStart()` 的 `resume` 分支、`upDirect()/upRelay()` 起始分片 |
 | 同名冲突行内处理（红字说明 + 重命名 / 覆盖 / 删除三图标，不打断队列） | `upConflict()`、`upRowHtml()` |
-| 左侧文件夹树（懒加载、随路径展开、点击直达） | `Views/Admin/files/script.blade.php` 树段 |
+| 批量同名冲突（全部重命名 / 全部覆盖 / 全部删除） | `upBulkConflicts()` |
+| 列表 / 网格 / 画廊视图与列显示设置（大小 / 时间 / 操作，偏好记忆） | `setView()`、`applyCols()` |
+| 预览上一个 / 下一个（左右按钮与 ← → 键） | `previewLoad()`、`previewStep()` |
+| 左侧文件夹树（懒加载、随路径展开、点击直达、树内筛选） | `Views/Admin/files/script.blade.php` 树段 |
 | 树显隐开关（右侧内容随宽收起，偏好记忆） | `#qzTreeToggle`、`applyTreeVisible()` |
 | 地址栏路径记忆（刷新 / 前进 / 后退还原目录） | `syncHash()` + `popstate` 监听 |
+| 面包屑折叠（层级过深时中间段收进「…」） | `renderCrumbs()` |
+| 千级目录分批渲染（首屏 200 条，其余空闲追加） | `renderRows()` |
 | 无遮罩加载（顶部进度条 + 骨架屏 + 列表缓存 + 乐观更新） | `browse()`、`api()`、`applyList()` |
 | 分享创建（含密码、有效期）与列表、取消 | `ShareController`、`QzyunClient::createShare/deleteShare` |
 | 容量统计（已用 / 总量 / 百分比 + 进度条，≥90% 标红） | `FileController::capacityOf()`、`renderCapacity()` |

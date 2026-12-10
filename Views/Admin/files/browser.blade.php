@@ -7,10 +7,14 @@
     .qz-main { flex: 1; min-width: 0; }
     .qz-tree { width: 224px; flex: none; position: sticky; top: 12px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); background: #fff; padding: 8px 6px; min-height: 120px; max-height: calc(100vh - 120px); overflow: auto; }
     .qz-tree-head { padding: 4px 8px 8px; font-size: 12px; color: #999; }
+    .qz-tree-filter { width: 100%; height: 28px; margin-top: 6px; padding: 0 8px; border: 1px solid #e6e6e6; border-radius: 4px; font-size: 12px; color: #5f5f5f; outline: none; }
+    .qz-tree-filter:focus { border-color: var(--global-primary-color); }
+    .qz-tree-row .qz-tree-hit-text { background: #fff3cd; border-radius: 2px; }
     .qz-tree-node { position: relative; }
     .qz-tree-row { display: flex; align-items: center; height: 32px; padding-right: 6px; border-radius: 4px; color: #5f5f5f; font-size: 13px; cursor: default; }
     .qz-tree-row:hover { background: whitesmoke; }
     .qz-tree-row.active { background: #eef4ff; color: var(--global-primary-color); font-weight: 600; }
+    .qz-tree-row.hit .qz-tree-label { color: var(--global-primary-color); }
     .qz-tree-caret { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #999; font-size: 12px; line-height: 20px; cursor: pointer; transition: transform .15s; transform: rotate(0deg); }
     .qz-tree-caret.open { transform: rotate(90deg); }
     .qz-tree-caret.empty { visibility: hidden; }
@@ -23,11 +27,17 @@
     .qz-tree-loading { padding: 4px 0 4px 20px; font-size: 12px; color: #999; }
     @media (max-width: 992px) { .qz-tree { display: none; } }
     .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 14px; color: #5f5f5f; }
-    .qz-crumb { flex: 1; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; white-space: nowrap; }
-    .qz-crumb-item { padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; }
+    .qz-crumb { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: visible; white-space: nowrap; }
+    .qz-crumb-item { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; }
     .qz-crumb-item:hover { color: var(--global-primary-color); }
     .qz-crumb-item.current { color: var(--global-primary-color); font-weight: 600; cursor: default; }
     .qz-crumb-sep { color: #5f5f5f; opacity: .6; padding: 0 5px; }
+    .qz-crumb-more { min-width: 26px; height: 22px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: #999; font-size: 13px; line-height: 22px; cursor: pointer; }
+    .qz-crumb-more:hover { background: whitesmoke; color: var(--global-primary-color); }
+    .qz-crumb-menu { display: none; position: absolute; top: 30px; left: 0; z-index: 30; min-width: 180px; max-height: 280px; overflow-y: auto; padding: 5px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+    .qz-crumb-menu.show { display: block; }
+    .qz-crumb-menu button { display: block; width: 100%; height: 30px; padding: 0 14px; border: 0; background: transparent; text-align: left; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qz-crumb-menu button:hover { background: whitesmoke; color: var(--global-primary-color); }
 
     .qz-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; }
     .qz-toolbar .layui-btn-container { margin-bottom: 0; }
@@ -38,6 +48,11 @@
     .qz-view-switch { display: inline-flex; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
     .qz-view-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; border: 0; background: #fff; color: #5f5f5f; cursor: pointer; }
     .qz-view-btn.active { background: var(--global-primary-color); color: #fff; }
+    .qz-col-wrap { position: relative; }
+    .qz-col-menu { display: none; position: absolute; right: 0; top: 34px; z-index: 40; min-width: 150px; padding: 6px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+    .qz-col-menu.show { display: block; }
+    .qz-col-menu label { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; font-size: 13px; color: #5f5f5f; cursor: pointer; }
+    .qz-col-menu label:hover { background: whitesmoke; }
 
     .qz-table-wrap { border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
     .qz-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -59,6 +74,7 @@
     .qz-act.danger { color: #ff5722; }
     .qz-table tr:hover .qz-act, .qz-table tr.selected .qz-act, .qz-table tr:focus-within .qz-act { opacity: 1; }
     @media (hover: none) { .qz-act { opacity: 1; } }
+    .qz-table.hide-size .qz-col-size, .qz-table.hide-time .qz-col-time, .qz-table.hide-actions .qz-col-actions { display: none; }
 
     /* 顶部细进度条：替代全屏 loading 遮罩 */
     .qz-progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 10060; opacity: 0; transition: opacity .25s; pointer-events: none; }
@@ -93,6 +109,11 @@
     .qz-card-thumb .fa { font-size: 32px; color: #999; }
     .qz-card-name { padding: 8px 10px; font-size: 13px; color: #5f5f5f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qz-card.dir .qz-card-name { color: var(--global-primary-color); font-weight: 600; }
+    .qz-grid.gallery { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+    .qz-grid.gallery .qz-card-thumb { height: 168px; }
+    .qz-grid.gallery .qz-card-thumb .fa { font-size: 48px; }
+    .qz-grid.gallery .qz-card-name { padding: 9px 10px; }
+    .qz-card { contain: content; }
 
     .qz-empty { text-align: center; padding: 50px 0; color: #5f5f5f; font-size: 12px; }
     .qz-empty .fa { font-size: 48px; color: #999; display: block; margin-bottom: 10px; }
@@ -129,7 +150,7 @@
     .qz-up-item { padding: 10px 16px; border-bottom: 1px solid #f7f7f7; }
     .qz-up-line { display: flex; align-items: center; gap: 10px; }
     .qz-up-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #333; }
-    .qz-up-state { flex: none; font-size: 12px; color: #999; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-up-state { flex: none; font-size: 12px; color: #999; max-width: 225px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qz-up-state.err { max-width: 230px; color: #ff5722; white-space: normal; text-align: right; line-height: 1.35; }
     .qz-up-state.ok { color: #16b777; }
     .qz-up-x { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #bbb; font-size: 16px; line-height: 20px; cursor: pointer; }
@@ -155,6 +176,12 @@
     .qz-up-menu .qz-up-radio { display: inline-block; width: auto; height: 26px; line-height: 24px; padding: 0 10px; margin: 0 4px 4px; border: 1px solid #e6e6e6; border-radius: 4px; text-align: center; }
     .qz-up-menu .qz-up-radio.active { border-color: var(--global-primary-color); color: var(--global-primary-color); }
     .qz-up-hint { padding: 6px 14px 10px; font-size: 12px; color: #999; }
+    .qz-up-bulk { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #fffaf0; border-bottom: 1px solid #f7e6c4; font-size: 12px; color: #8a6d3b; }
+    .qz-up-bulk b { color: #f56c6c; }
+    .qz-up-bulk button { height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid #e6d3a6; border-radius: 4px; background: #fff; color: #8a6d3b; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .qz-up-bulk button + button { margin-left: 0; }
+    .qz-up-bulk button:hover { border-color: var(--global-primary-color); color: var(--global-primary-color); }
+    .qz-up-bulk button.danger:hover { border-color: #ff5722; color: #ff5722; }
 
     .qz-drop-overlay { position: fixed; inset: 0; z-index: 10040; display: none; align-items: center; justify-content: center; background: rgba(64,115,255,.08); border: 2px dashed var(--global-primary-color); pointer-events: none; }
     .qz-drop-overlay.show { display: flex; }
@@ -164,10 +191,17 @@
     .qz-info-table td { padding: 8px; border-bottom: 1px solid #f2f2f2; word-break: break-all; }
     .qz-info-table td:first-child { width: 90px; color: #999; }
 
-    .qz-preview { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #000; }
+    .qz-preview { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #000; }
     .qz-preview img, .qz-preview video { max-width: 100%; max-height: 100%; }
     .qz-preview audio { width: 80%; }
     .qz-preview iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+    .qz-pv-stage { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+    .qz-pv-btn { position: absolute; top: 50%; z-index: 3; width: 42px; height: 72px; margin-top: -36px; border: 0; border-radius: 6px; background: rgba(0,0,0,.38); color: #fff; font-size: 30px; line-height: 72px; cursor: pointer; opacity: .35; transition: opacity .15s, background .15s; }
+    .qz-preview:hover .qz-pv-btn, .qz-pv-btn:focus { opacity: 1; }
+    .qz-pv-btn:hover { background: rgba(0,0,0,.62); }
+    .qz-pv-btn.prev { left: 12px; }
+    .qz-pv-btn.next { right: 12px; }
+    .qz-pv-count { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 10px; border-radius: 10px; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; }
 
     .qz-picker-bar { display: flex; align-items: center; gap: 10px; padding: 0 0 10px 0; }
     .qz-picker-crumb { flex: 1; font-size: 12px; color: #5f5f5f; overflow: hidden; white-space: nowrap; }
@@ -202,7 +236,7 @@
 
 <div class="qz-layout">
 <aside class="qz-tree" id="qzTree" aria-label="文件夹树">
-    <div class="qz-tree-head">文件夹</div>
+    <div class="qz-tree-head">文件夹<input type="text" id="qzTreeFilter" class="qz-tree-filter" placeholder="筛选文件夹" autocomplete="off" aria-label="筛选文件夹"></div>
     <div id="qzTreeBody"></div>
 </aside>
 <div class="qz-main">
@@ -238,22 +272,31 @@
             <span class="qz-capacity" id="qzCapacity"></span>
             <div class="qz-cap-bar" aria-hidden="true"><i id="qzCapBar"></i></div>
         </div>
+        <div class="qz-col-wrap">
+            <button type="button" class="qz-view-btn" id="qzColBtn" title="列设置" aria-label="列设置"><i class="fa fa-sliders" aria-hidden="true"></i></button>
+            <div class="qz-col-menu" id="qzColMenu">
+                <label><input type="checkbox" class="qz-check" data-col="size" checked> 大小</label>
+                <label><input type="checkbox" class="qz-check" data-col="time" checked> 修改时间</label>
+                <label><input type="checkbox" class="qz-check" data-col="actions" checked> 操作</label>
+            </div>
+        </div>
         <div class="qz-view-switch">
             <button type="button" class="qz-view-btn active" id="qzViewList" title="列表视图" aria-label="列表视图"><i class="fa fa-list" aria-hidden="true"></i></button>
             <button type="button" class="qz-view-btn" id="qzViewGrid" title="网格视图" aria-label="网格视图"><i class="fa fa-th-large" aria-hidden="true"></i></button>
+            <button type="button" class="qz-view-btn" id="qzViewGallery" title="画廊视图" aria-label="画廊视图"><i class="fa fa-picture-o" aria-hidden="true"></i></button>
         </div>
     </div>
 </div>
 
 <div class="qz-table-wrap" id="qzTableWrap">
-    <table class="qz-table">
+    <table class="qz-table" id="qzTable">
         <thead>
         <tr>
             <th style="width:40px;"><input type="checkbox" class="qz-check" id="qzCheckAll" aria-label="全选"></th>
             <th class="sortable" data-sort="name" style="min-width:240px;">名称 <i class="fa" id="qzSortName" aria-hidden="true"></i></th>
-            <th class="sortable" data-sort="size" style="width:110px;">大小 <i class="fa" id="qzSortSize" aria-hidden="true"></i></th>
-            <th class="sortable" data-sort="updated_at" style="width:170px;">修改时间 <i class="fa" id="qzSortTime" aria-hidden="true"></i></th>
-            <th style="width:190px;">操作</th>
+            <th class="sortable qz-col-size" data-sort="size" style="width:110px;">大小 <i class="fa" id="qzSortSize" aria-hidden="true"></i></th>
+            <th class="sortable qz-col-time" data-sort="updated_at" style="width:170px;">修改时间 <i class="fa" id="qzSortTime" aria-hidden="true"></i></th>
+            <th class="qz-col-actions" style="width:190px;">操作</th>
         </tr>
         </thead>
         <tbody id="qzTableBody"></tbody>
@@ -328,6 +371,12 @@
         <div class="qz-up-sep"></div>
         <div class="qz-up-hint">并行数量</div>
         <button type="button" class="qz-up-radio" data-up="conc" data-n="1">1</button><button type="button" class="qz-up-radio active" data-up="conc" data-n="2">2</button><button type="button" class="qz-up-radio" data-up="conc" data-n="3">3</button>
+    </div>
+    <div class="qz-up-bulk" id="qzUpBulk" style="display:none;">
+        <span><b id="qzUpBulkCount">0</b> 项同名冲突</span>
+        <button type="button" data-bulk="rename">全部重命名</button>
+        <button type="button" data-bulk="overwrite">全部覆盖</button>
+        <button type="button" class="danger" data-bulk="remove">全部删除</button>
     </div>
     <div class="qz-up-body" id="qzUpList"></div>
 </div>

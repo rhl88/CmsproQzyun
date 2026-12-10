@@ -21,6 +21,7 @@ window.QZFiles = (function () {
         trash: false,
         view: CFG.view === 'grid' ? 'grid' : 'list',
         treeVisible: true,
+        cols: { size: true, time: true, actions: true },
         selected: {},
         sort: 'name',
         sortDir: 'asc',
@@ -155,14 +156,22 @@ window.QZFiles = (function () {
     function loadPrefs() {
         try {
             var view = window.localStorage.getItem('cmspro.qzyun.view');
-            if (view === 'grid' || view === 'list') { S.view = view; }
+            if (view === 'grid' || view === 'list' || view === 'gallery') { S.view = view; }
             var sort = window.localStorage.getItem('cmspro.qzyun.sort');
             if (sort) { S.sort = sort; }
             var dir = window.localStorage.getItem('cmspro.qzyun.sortDir');
             if (dir === 'asc' || dir === 'desc') { S.sortDir = dir; }
             if (window.localStorage.getItem('cmspro.qzyun.tree') === '0') { S.treeVisible = false; }
+            var cols = window.localStorage.getItem('cmspro.qzyun.cols');
+            if (cols) {
+                cols = JSON.parse(cols);
+                ['size', 'time', 'actions'].forEach(function (key) {
+                    if (typeof cols[key] === 'boolean') { S.cols[key] = cols[key]; }
+                });
+            }
         } catch (e) {}
         applyTreeVisible();
+        applyCols();
         var icons = { name: '#qzSortName', size: '#qzSortSize', updated_at: '#qzSortTime' };
         var target = $(icons[S.sort] || '');
         if (target.length) { target.attr('class', 'fa ' + (S.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc')); }
@@ -174,7 +183,19 @@ window.QZFiles = (function () {
             window.localStorage.setItem('cmspro.qzyun.sort', S.sort);
             window.localStorage.setItem('cmspro.qzyun.sortDir', S.sortDir);
             window.localStorage.setItem('cmspro.qzyun.tree', S.treeVisible ? '1' : '0');
+            window.localStorage.setItem('cmspro.qzyun.cols', JSON.stringify(S.cols));
         } catch (e) {}
+    }
+
+    // 列表列显示设置：隐藏列后表宽自适应，偏好刷新后保持
+    function applyCols() {
+        var table = $('#qzTable');
+        table.toggleClass('hide-size', !S.cols.size);
+        table.toggleClass('hide-time', !S.cols.time);
+        table.toggleClass('hide-actions', !S.cols.actions);
+        $('#qzColMenu input[data-col]').each(function () {
+            $(this).prop('checked', !!S.cols[$(this).attr('data-col')]);
+        });
     }
 
     // 左树显示 / 隐藏：把屏幕空间让给列表，偏好刷新后保持
@@ -368,6 +389,32 @@ window.QZFiles = (function () {
         } else {
             dirs.forEach(function (dir) { box.append(treeRowHtml(dir.uri, dir.name, false)); });
         }
+        treeApplyFilter();
+    }
+
+    // 树内筛选：只对已加载的节点做前端过滤，命中项自动展开祖先
+    function treeApplyFilter() {
+        var keyword = $.trim($('#qzTreeFilter').val() || '').toLowerCase();
+        var nodes = $('#qzTree .qz-tree-node');
+        if (!keyword) {
+            nodes.show();
+            $('#qzTree .qz-tree-row').removeClass('hit');
+            return;
+        }
+        nodes.hide();
+        nodes.each(function () {
+            var node = $(this);
+            var label = node.children('.qz-tree-row').find('.qz-tree-label span').first();
+            if (String(label.text()).toLowerCase().indexOf(keyword) < 0) { return; }
+            node.show();
+            node.children('.qz-tree-row').addClass('hit');
+            node.parents('.qz-tree-node').show();
+            node.children('.qz-tree-children').addClass('open');
+            node.children('.qz-tree-row').find('.qz-tree-caret').removeClass('empty').addClass('open');
+            node.parents('.qz-tree-node').children('.qz-tree-row').find('.qz-tree-caret').removeClass('empty').addClass('open');
+        });
+        // 没有任何命中时保留根节点，避免整棵树空白
+        if (!$('#qzTree .qz-tree-node:visible').length) { $('#qzTreeBody > .qz-tree-node').show(); }
     }
 
     // 当前目录的子目录直接复用列表数据，避免左侧树再等待一次请求
@@ -402,6 +449,7 @@ window.QZFiles = (function () {
         }
         TREE = { connId: S.connectionId, rootUri: S.rootUri, built: true };
         $('#qzTreeBody').html(treeRowHtml(S.rootUri, '我的文件', true));
+        treeApplyFilter();
         var node = $('#qzTreeBody > .qz-tree-node').first();
         node.children('.qz-tree-row').find('.qz-tree-caret').addClass('open');
         var box = node.children('.qz-tree-children').addClass('open');
@@ -512,14 +560,33 @@ window.QZFiles = (function () {
         hidePermButtons();
     }
 
+    // 面包屑：层级过深时折叠中间段，只留首层 + 末两层，点「…」展开
+    function crumbHtml(crumb, current) {
+        return '<button type="button" class="qz-crumb-item' + (current ? ' current' : '') + '" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</button>';
+    }
+
     function renderCrumbs(list) {
         var crumbs = list || S.crumbs;
         var html = '';
-        crumbs.forEach(function (crumb, index) {
-            if (index > 0) { html += '<span class="qz-crumb-sep">/</span>'; }
-            var current = index === crumbs.length - 1;
-            html += '<button type="button" class="qz-crumb-item' + (current ? ' current' : '') + '" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</button>';
-        });
+        var hidden = [];
+        if (crumbs.length > 5) {
+            html += crumbHtml(crumbs[0], false);
+            hidden = crumbs.slice(1, crumbs.length - 2);
+            html += '<span class="qz-crumb-sep">/</span><button type="button" class="qz-crumb-more" id="qzCrumbMore" aria-label="展开隐藏路径">…</button><span class="qz-crumb-sep">/</span>';
+            crumbs.slice(-2).forEach(function (crumb, index, arr) {
+                html += crumbHtml(crumb, index === arr.length - 1);
+                if (index < arr.length - 1) { html += '<span class="qz-crumb-sep">/</span>'; }
+            });
+        } else {
+            crumbs.forEach(function (crumb, index) {
+                html += (index > 0 ? '<span class="qz-crumb-sep">/</span>' : '') + crumbHtml(crumb, index === crumbs.length - 1);
+            });
+        }
+        html += '<div class="qz-crumb-menu" id="qzCrumbMenu">'
+            + hidden.map(function (crumb) {
+                return '<button type="button" class="qz-crumb-menu-item" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</button>';
+            }).join('')
+            + '</div>';
         $('#qzCrumb').html(html);
     }
 
@@ -574,54 +641,74 @@ window.QZFiles = (function () {
         return { text: text, title: raw };
     }
 
-    function renderRows() {
-        var list = visibleFiles();
-        var tbody = $('#qzTableBody').empty();
+    var RENDER_SEQ = 0;
+    var RENDER_CHUNK = 200;
 
-        list.forEach(function (file) {
-            var checked = S.selected[file.uri] ? ' checked' : '';
-            var icon = file.is_dir
-                ? '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>'
-                : (CFG.thumb && file.thumb && file.preview_kind === 'image'
-                    ? '<img class="qz-thumb" loading="lazy" src="' + thumbUrl(file) + '" alt="" onerror="this.style.display=\'none\'">'
-                    : '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>');
+    function rowHtml(file) {
+        var checked = S.selected[file.uri] ? ' checked' : '';
+        var icon = file.is_dir
+            ? '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>'
+            : (CFG.thumb && file.thumb && file.preview_kind === 'image'
+                ? '<img class="qz-thumb" loading="lazy" src="' + thumbUrl(file) + '" alt="" onerror="this.style.display=\'none\'">'
+                : '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>');
 
-            var actions = S.trash
-                ? '<a class="qz-act" data-action="restore" data-uri="' + esc(file.uri) + '">还原</a>'
-                    + '<a class="qz-act danger" data-action="purge" data-uri="' + esc(file.uri) + '">彻底删除</a>'
-                : (file.is_dir ? '' : '<a class="qz-act" data-action="download" data-uri="' + esc(file.uri) + '">下载</a>')
-                    + '<a class="qz-act" data-action="rename" data-uri="' + esc(file.uri) + '">重命名</a>'
-                    + '<a class="qz-act danger" data-action="delete" data-uri="' + esc(file.uri) + '">删除</a>';
+        var actions = S.trash
+            ? '<a class="qz-act" data-action="restore" data-uri="' + esc(file.uri) + '">还原</a>'
+                + '<a class="qz-act danger" data-action="purge" data-uri="' + esc(file.uri) + '">彻底删除</a>'
+            : (file.is_dir ? '' : '<a class="qz-act" data-action="download" data-uri="' + esc(file.uri) + '">下载</a>')
+                + '<a class="qz-act" data-action="rename" data-uri="' + esc(file.uri) + '">重命名</a>'
+                + '<a class="qz-act danger" data-action="delete" data-uri="' + esc(file.uri) + '">删除</a>';
 
-            tbody.append('<tr data-uri="' + esc(file.uri) + '" class="' + (S.selected[file.uri] ? 'selected' : '') + '">'
-                + '<td><input type="checkbox" class="qz-check qz-row-check" data-uri="' + esc(file.uri) + '"' + checked + ' aria-label="选择文件"></td>'
-                + '<td><div class="qz-name ' + (file.is_dir ? 'dir' : '') + '" data-uri="' + esc(file.uri) + '">' + icon
-                + '<span class="qz-name-text" title="' + esc(file.name) + '">' + esc(file.name) + '</span></div></td>'
-                + '<td>' + (file.is_dir ? '-' : sizeText(file.size)) + '</td>'
-                + '<td><span title="' + esc(file.updated_at || '') + '">' + esc(relTime(file.updated_at).text) + '</span></td>'
-                + '<td>' + actions + '</td>'
-                + '</tr>');
-        });
-
-        renderGrid(list);
-        updateStats(list);
-        $('#qzEmpty').toggle(list.length === 0);
-        $('#qzTableWrap').toggle(S.view === 'list');
-        $('#qzGrid').toggle(S.view === 'grid');
+        return '<tr data-uri="' + esc(file.uri) + '" class="' + (S.selected[file.uri] ? 'selected' : '') + '">'
+            + '<td><input type="checkbox" class="qz-check qz-row-check" data-uri="' + esc(file.uri) + '"' + checked + ' aria-label="选择文件"></td>'
+            + '<td><div class="qz-name ' + (file.is_dir ? 'dir' : '') + '" data-uri="' + esc(file.uri) + '">' + icon
+            + '<span class="qz-name-text" title="' + esc(file.name) + '">' + esc(file.name) + '</span></div></td>'
+            + '<td class="qz-col-size">' + (file.is_dir ? '-' : sizeText(file.size)) + '</td>'
+            + '<td class="qz-col-time"><span title="' + esc(file.updated_at || '') + '">' + esc(relTime(file.updated_at).text) + '</span></td>'
+            + '<td class="qz-col-actions">' + actions + '</td>'
+            + '</tr>';
     }
 
-    function renderGrid(list) {
-        if (S.view !== 'grid') { return; }
+    function cardHtml(file) {
+        var thumb = (CFG.thumb && file.thumb && file.preview_kind === 'image')
+            ? '<img loading="lazy" src="' + thumbUrl(file) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
+            : '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>';
+        return '<div class="qz-card ' + (file.is_dir ? 'dir' : '') + (S.selected[file.uri] ? ' selected' : '') + '" data-uri="' + esc(file.uri) + '">'
+            + '<div class="qz-card-thumb">' + thumb + '</div>'
+            + '<div class="qz-card-name" title="' + esc(file.name) + '">' + esc(file.name) + '</div>'
+            + '</div>';
+    }
+
+    // 千级目录：先画首屏 200 条，其余按空闲分批追加，避免一次性阻塞主线程
+    function renderRows() {
+        var list = visibleFiles();
+        var seq = ++RENDER_SEQ;
+        var isList = S.view === 'list';
+        var tbody = $('#qzTableBody').empty();
         var grid = $('#qzGrid').empty();
-        list.forEach(function (file) {
-            var thumb = (CFG.thumb && file.thumb && file.preview_kind === 'image')
-                ? '<img loading="lazy" src="' + thumbUrl(file) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
-                : '<i class="fa ' + fileIcon(file) + '" aria-hidden="true"></i>';
-            grid.append('<div class="qz-card ' + (file.is_dir ? 'dir' : '') + (S.selected[file.uri] ? ' selected' : '') + '" data-uri="' + esc(file.uri) + '">'
-                + '<div class="qz-card-thumb">' + thumb + '</div>'
-                + '<div class="qz-card-name" title="' + esc(file.name) + '">' + esc(file.name) + '</div>'
-                + '</div>');
-        });
+
+        $('#qzTableWrap').toggle(isList);
+        $('#qzGrid').toggle(!isList).toggleClass('gallery', S.view === 'gallery');
+        $('#qzEmpty').toggle(list.length === 0);
+
+        var paint = function (from) {
+            if (seq !== RENDER_SEQ) { return; }
+            var end = Math.min(list.length, from + RENDER_CHUNK);
+            var html = '';
+            for (var i = from; i < end; i++) { html += isList ? rowHtml(list[i]) : cardHtml(list[i]); }
+            if (isList) { tbody.append(html); } else { grid.append(html); }
+            if (end < list.length) { setTimeout(function () { paint(end); }, 16); }
+        };
+        paint(0);
+        updateStats(list);
+    }
+
+    function setView(view) {
+        S.view = view;
+        savePrefs();
+        $('#qzViewList, #qzViewGrid, #qzViewGallery').removeClass('active');
+        $('#qzView' + (view === 'list' ? 'List' : (view === 'grid' ? 'Grid' : 'Gallery'))).addClass('active');
+        renderRows();
     }
 
     function updateStats(list) {
@@ -662,8 +749,53 @@ window.QZFiles = (function () {
         preview(file);
     }
 
+    var PV = { list: [], index: 0, layerIndex: null, seq: 0 };
+
+    function previewables() {
+        return visibleFiles().filter(function (file) {
+            return !file.is_dir && ['image', 'video', 'audio', 'pdf', 'text'].indexOf(file.preview_kind) >= 0;
+        });
+    }
+
     function preview(file) {
+        var list = previewables();
+        var index = -1;
+        list.forEach(function (item, i) { if (item.uri === file.uri) { index = i; } });
+        if (index < 0) { list = [file]; index = 0; }
+        PV.list = list;
+        PV.index = index;
+        if (PV.layerIndex !== null) { previewLoad(); return; }
+
+        var nav = '<button type="button" class="qz-pv-btn prev" data-pv="-1" aria-label="上一个">&#8249;</button>'
+            + '<button type="button" class="qz-pv-btn next" data-pv="1" aria-label="下一个">&#8250;</button>'
+            + '<span class="qz-pv-count" id="qzPvCount"></span>';
+        layer.open({
+            type: 1,
+            title: '',
+            area: ['80%', '80%'],
+            shade: [0.5, '#000'],
+            shadeClose: 0,
+            closeBtn: 1,
+            content: '<div class="qz-preview" id="qzPreviewBody"><div class="qz-pv-stage" id="qzPvStage"></div>' + nav + '</div>',
+            success: function (layero, index) {
+                PV.layerIndex = index;
+                previewLoad();
+            },
+            end: function () { PV.layerIndex = null; PV.list = []; PV.seq++; }
+        });
+    }
+
+    function previewLoad() {
+        var file = PV.list[PV.index];
+        if (!file) { return; }
+        var seq = ++PV.seq;
+        $('#qzPvCount').text((PV.index + 1) + ' / ' + PV.list.length);
+        $('#qzPvStage').html('<div style="color:#fff;font-size:13px;">加载中…</div>');
+        if (PV.layerIndex !== null) { layer.title(esc(file.name), PV.layerIndex); }
+        $('.qz-pv-btn').toggle(PV.list.length > 1);
+
         api('GET', '/files/preview', { connection_id: S.connectionId, uri: file.uri }).then(function (data) {
+            if (seq !== PV.seq) { return; }
             var html;
             var url = data.url;
             if (data.kind === 'image') {
@@ -675,19 +807,17 @@ window.QZFiles = (function () {
             } else if (data.kind === 'pdf' || data.kind === 'text') {
                 html = '<iframe src="' + esc(url) + '" title="' + esc(data.name) + '"></iframe>';
             } else {
-                layer.msg('该类型暂不支持在线预览，请下载后查看', { icon: 0, time: 2500 });
+                $('#qzPvStage').html('<div style="color:#fff;font-size:13px;">该类型暂不支持在线预览，请下载后查看</div>');
                 return;
             }
-            layer.open({
-                type: 1,
-                title: esc(data.name),
-                area: ['80%', '80%'],
-                shade: [0.5, '#000'],
-                shadeClose: 0,
-                closeBtn: 1,
-                content: '<div class="qz-preview">' + html + '</div>'
-            });
+            $('#qzPvStage').html(html);
         }).catch(function () {});
+    }
+
+    function previewStep(delta) {
+        if (!PV.list.length) { return; }
+        PV.index = (PV.index + delta + PV.list.length) % PV.list.length;
+        previewLoad();
     }
 
     function downloadOne(file) {
@@ -1372,15 +1502,22 @@ window.QZFiles = (function () {
             }
         });
         $('#qzUpCount').text(active ? active + ' 个进行中' : (conflict ? conflict + ' 项待处理' : (failed ? failed + ' 个失败' : '')));
+        $('#qzUpBulk').toggle(conflict > 0);
+        $('#qzUpBulkCount').text(conflict);
 
         var badge = $('#qzUpBadge');
         if (active) { badge.text(active > 99 ? '99+' : active).show(); } else { badge.hide(); }
 
         var pill = $('#qzUpPill');
-        if (active && !U.visible) {
-            var pct = total > 0 ? Math.floor(loaded / total * 100) : 0;
-            $('#qzUpPillText').text('上传中 ' + active + ' 项');
-            $('#qzUpPillPct').text(pct ? '· ' + pct + '%' : '');
+        if ((active || conflict) && !U.visible) {
+            if (active) {
+                var pct = total > 0 ? Math.floor(loaded / total * 100) : 0;
+                $('#qzUpPillText').text('上传中 ' + active + ' 项');
+                $('#qzUpPillPct').text(pct ? '· ' + pct + '%' : '');
+            } else {
+                $('#qzUpPillText').text(conflict + ' 项待处理');
+                $('#qzUpPillPct').text('');
+            }
             pill.addClass('show');
         } else {
             pill.removeClass('show');
@@ -1394,20 +1531,34 @@ window.QZFiles = (function () {
             if (item.phase === 'direct' || item.phase === 'relay') {
                 text = Math.floor(item.progress) + '%';
                 if (item.speed > 0) { text += ' · ' + sizeText(item.speed) + '/s'; }
+                var eta = upEtaText(item);
+                if (eta) { text += ' · ' + eta; }
             }
             return text;
         }
-        if (item.status === 'merging') { return '合并分片…'; }
+        if (item.status === 'merging') { return item.mergeNote || '合并分片…'; }
         if (item.status === 'done') { return '已上传'; }
         if (item.status === 'canceled') { return '已取消'; }
         if (item.status === 'conflict') { return ''; }
         return item.error || '上传失败';
     }
 
+    // 剩余时间：按当前平均速度估算，避免显示无意义的小数
+    function upEtaText(item) {
+        if (!item.speed || item.loaded >= item.size) { return ''; }
+        var left = (item.size - item.loaded) / item.speed;
+        if (!isFinite(left) || left <= 0) { return ''; }
+        if (left < 60) { return '剩 ' + Math.max(1, Math.round(left)) + ' 秒'; }
+        if (left < 3600) { return '剩 ' + Math.round(left / 60) + ' 分钟'; }
+        return '剩 ' + (left / 3600).toFixed(1) + ' 小时';
+    }
+
     function upDetailHtml(item) {
         var mode = item.phase === 'direct' ? '浏览器直传' : (item.phase === 'relay' ? '服务端中继' : '待建会话');
+        var done = (item.parts && item.parts.length) || item.nextIndex || 0;
         return '<span>大小 ' + esc(sizeText(item.size)) + '</span>'
             + (item.chunkSize ? '<span>分片 ' + esc(sizeText(item.chunkSize)) + ' × ' + (item.totalChunks || 0) + '</span>' : '')
+            + (done && item.totalChunks ? '<span>已传分片 ' + done + ' / ' + item.totalChunks + '</span>' : '')
             + '<span>目标 ' + esc(item.targetFolder || '我的文件') + '</span>'
             + '<span>' + esc(mode) + '</span>';
     }
@@ -1483,6 +1634,8 @@ window.QZFiles = (function () {
                 id: ++U.seq, file: file, name: displayName(file), size: file.size,
                 status: 'pending', phase: '', progress: 0, loaded: 0, speed: 0,
                 error: '', token: '', xhr: null, canceled: false, startedAt: 0,
+                parts: [], nextIndex: 0, sessionData: null, mergeNote: '',
+                reuploaded: false, pendingReupload: false, resume: false,
                 targetConnectionId: batch.connectionId, targetUri: batch.uri, targetFolder: batch.folder
             });
         });
@@ -1556,6 +1709,52 @@ window.QZFiles = (function () {
         upPump();
     }
 
+    // 批量同名冲突：全部重命名（自动加序号）/ 全部覆盖 / 全部删除
+    function upUniqueName(name, used) {
+        var dot = name.lastIndexOf('.');
+        var base = dot > 0 ? name.slice(0, dot) : name;
+        var ext = dot > 0 ? name.slice(dot) : '';
+        var candidate = name;
+        var n = 1;
+        while (used[candidate.toLowerCase()]) {
+            candidate = base + ' (' + n + ')' + ext;
+            n++;
+        }
+        used[candidate.toLowerCase()] = true;
+        return candidate;
+    }
+
+    function upBulkConflicts(mode) {
+        var conflicts = U.items.filter(function (item) { return item.status === 'conflict'; });
+        if (!conflicts.length) { return; }
+        if (mode === 'remove') {
+            conflicts.forEach(function (item) { upCancel(item); });
+            return;
+        }
+        var used = {};
+        (S.files || []).forEach(function (file) { used[String(file.name).toLowerCase()] = true; });
+        conflicts.forEach(function (item) {
+            item.status = 'pending';
+            item.error = '';
+            item.mergeNote = '';
+            item.resume = false;
+            item.reuploaded = false;
+            item.pendingReupload = false;
+            item.token = '';
+            item.sessionData = null;
+            item.parts = [];
+            item.nextIndex = 0;
+            if (mode === 'overwrite') { item.forceOverwrite = true; }
+            else if (mode === 'rename') {
+                var name = upUniqueName(item.uploadName || item.file.name, used);
+                item.uploadName = name;
+                item.name = name;
+            }
+        });
+        upRenderAll();
+        upPump();
+    }
+
     function upFinish(item) {
         if (item.status === 'canceled') { return; }
         item.status = 'done';
@@ -1568,17 +1767,44 @@ window.QZFiles = (function () {
     }
 
     function upStart(item) {
+        // 合并失败自动重传时保留 reuploaded 标记，避免无限重传；手动重试则重置
+        if (item.pendingReupload) { item.reuploaded = true; item.pendingReupload = false; }
+        else if (!item.resume) { item.reuploaded = false; }
+
+        var resume = !!item.resume;
+        item.resume = false;
         item.status = 'running';
-        item.progress = 0;
-        item.loaded = 0;
-        item.phase = '';
         item.error = '';
+        item.mergeNote = '';
+        item.canceled = false;
         item.startedAt = Date.now();
-        item.speed = 0;
+        item.speedBase = item.loaded || 0;
+        if (!resume) {
+            item.progress = 0;
+            item.loaded = 0;
+            item.speed = 0;
+            item.token = '';
+            item.sessionData = null;
+            item.parts = [];
+            item.nextIndex = 0;
+            item.phase = '';
+        }
         upUpdateRow(item);
 
         if (item.size > CFG.maxMb * 1024 * 1024) {
             upFail(item, '超过单文件上限 ' + CFG.maxMb + ' MB');
+            return;
+        }
+
+        // 断点续传：会话仍有效时跳过已传分片，只补剩余部分再合并
+        if (resume && item.token && item.sessionData) {
+            item.phase = item.sessionData.upload_mode === 'direct' ? 'direct' : 'relay';
+            upUpdateRow(item);
+            if (item.phase === 'direct') {
+                upDirect(item, item.sessionData, item.parts || [], (item.parts || []).length);
+            } else {
+                upRelay(item, item.sessionData, item.nextIndex || 0);
+            }
             return;
         }
 
@@ -1597,14 +1823,15 @@ window.QZFiles = (function () {
                 if (data.instant) { upFinish(item); return; }
                 item.token = data.token;
                 item.uri = data.uri;
+                item.sessionData = data;
                 item.chunkSize = Number(data.client_chunk_size) || 0;
                 item.totalChunks = Number(data.total_chunks) || (item.chunkSize ? Math.ceil(item.size / item.chunkSize) : 0);
                 if (data.upload_mode === 'direct') {
                     item.phase = 'direct';
-                    upDirect(item, data);
+                    upDirect(item, data, [], 0);
                 } else {
                     item.phase = 'relay';
-                    upRelay(item, data);
+                    upRelay(item, data, 0);
                 }
                 upUpdateRow(item);
             }).catch(function (res) {
@@ -1623,30 +1850,73 @@ window.QZFiles = (function () {
         item.loaded = loaded;
         item.progress = Math.min(99.5, Math.round(loaded / Math.max(1, item.size) * 1000) / 10);
         var elapsed = (Date.now() - item.startedAt) / 1000;
-        item.speed = elapsed > 0 ? Math.round(loaded / elapsed) : 0;
+        var moved = Math.max(0, loaded - (item.speedBase || 0));
+        item.speed = elapsed > 0 ? Math.round(moved / elapsed) : 0;
         if (Date.now() - (item.lastPaint || 0) > 120 || item.progress >= 99.5) {
             item.lastPaint = Date.now();
             upUpdateRow(item);
         }
     }
 
-    function upComplete(item, parts) {
+    // 合并失败先重试合并，仍失败则整单重传一次，最后才报错
+    var MERGE_RETRIES = 2;
+
+    function upComplete(item, parts, attempt) {
+        attempt = attempt || 1;
         item.status = 'merging';
         item.progress = 100;
+        if (attempt > 1) { item.mergeNote = '合并重试 ' + (attempt - 1) + '/' + MERGE_RETRIES + '…'; }
         upUpdateRow(item);
         var payload = { token: item.token };
         if (parts) { payload.parts = parts; }
         api('POST', '/files/upload/complete', payload, { silent: true, quiet: true })
             .then(function () { upFinish(item); })
-            .catch(function (res) { upFail(item, (res && res.message) || '合并失败'); });
+            .catch(function (res) {
+                if (item.canceled || item.status !== 'merging') { return; }
+                var message = (res && res.message) || '合并失败';
+                if (attempt <= MERGE_RETRIES) {
+                    item.mergeNote = '合并失败，正在重试 ' + attempt + '/' + MERGE_RETRIES + '…';
+                    upUpdateRow(item);
+                    setTimeout(function () {
+                        if (item.status === 'merging' && !item.canceled) { upComplete(item, parts, attempt + 1); }
+                    }, 900 * attempt);
+                    return;
+                }
+                item.mergeNote = '';
+                if (!item.reuploaded) { upReupload(item); return; }
+                upFail(item, message);
+            });
+    }
+
+    function upReupload(item) {
+        item.reuploaded = true;
+        item.pendingReupload = true;
+        item.mergeNote = '';
+        if (item.token) {
+            api('POST', '/files/upload/abort', { token: item.token }, { silent: true, quiet: true }).catch(function () {});
+        }
+        item.token = '';
+        item.sessionData = null;
+        item.parts = [];
+        item.nextIndex = 0;
+        item.status = 'pending';
+        item.progress = 0;
+        item.loaded = 0;
+        item.speed = 0;
+        item.error = '';
+        U.running = Math.max(0, U.running - 1);
+        upUpdateRow(item);
+        qzToast('合并失败，已自动重新上传一次', '', null, 5000);
+        upPump();
     }
 
     // 浏览器直传：分片直接 PUT 到对象存储预签名地址，ETag 交给后台合并
-    function upDirect(item, data) {
+    function upDirect(item, data, parts, startIndex) {
         var urls = data.part_urls || [];
         var chunk = data.client_chunk_size;
-        var parts = [];
-        var index = 0;
+        parts = parts || [];
+        item.parts = parts;
+        var index = typeof startIndex === 'number' ? startIndex : parts.length;
 
         if (!urls.length) { upFail(item, '云盘未返回直传地址'); return; }
 
@@ -1671,6 +1941,7 @@ window.QZFiles = (function () {
                 if (!etag) { upFail(item, '对象存储未返回 ETag'); return; }
                 parts.push({ index: index, etag: etag });
                 index++;
+                item.nextIndex = index;
                 item.progress = Math.min(99, Math.round(index / urls.length * 100));
                 upUpdateRow(item);
                 send();
@@ -1684,10 +1955,10 @@ window.QZFiles = (function () {
     }
 
     // 回退中继：分片经后台转发
-    function upRelay(item, data) {
+    function upRelay(item, data, startIndex) {
         var chunk = data.client_chunk_size;
         var total = data.total_chunks;
-        var index = 0;
+        var index = typeof startIndex === 'number' ? startIndex : 0;
 
         function send() {
             if (item.canceled) { return; }
@@ -1711,6 +1982,7 @@ window.QZFiles = (function () {
                 try { res = JSON.parse(xhr.responseText); } catch (e) { res = null; }
                 if (xhr.status === 200 && res && res.code === 0) {
                     index++;
+                    item.nextIndex = index;
                     item.progress = Math.min(99, Math.round(index / total * 100));
                     upUpdateRow(item);
                     send();
@@ -1745,12 +2017,22 @@ window.QZFiles = (function () {
 
     function upRetryFailed() {
         U.items.forEach(function (item) {
-            if (item.status === 'error' || item.status === 'canceled') {
-                item.status = 'pending';
+            if (item.status !== 'error' && item.status !== 'canceled') { return; }
+            var canResume = item.status === 'error' && !!item.token && !!item.sessionData && (item.phase === 'direct' || item.phase === 'relay');
+            item.resume = canResume;
+            item.status = 'pending';
+            item.error = '';
+            item.mergeNote = '';
+            item.canceled = false;
+            item.reuploaded = false;
+            item.pendingReupload = false;
+            if (!canResume) {
                 item.progress = 0;
-                item.error = '';
-                item.canceled = false;
+                item.loaded = 0;
                 item.token = '';
+                item.sessionData = null;
+                item.parts = [];
+                item.nextIndex = 0;
             }
         });
         upRenderAll();
@@ -1948,25 +2230,48 @@ window.QZFiles = (function () {
             browse(S.uri, { force: true });
         });
 
-        $('#qzViewList').on('click', function () {
-            S.view = 'list';
-            $('#qzViewList').addClass('active');
-            $('#qzViewGrid').removeClass('active');
-            savePrefs();
-            renderRows();
+        $('#qzViewList').on('click', function () { setView('list'); });
+        $('#qzViewGrid').on('click', function () { setView('grid'); });
+        $('#qzViewGallery').on('click', function () { setView('gallery'); });
+
+        $('#qzColBtn').on('click', function (e) {
+            e.stopPropagation();
+            $('#qzColMenu').toggleClass('show');
         });
-        $('#qzViewGrid').on('click', function () {
-            S.view = 'grid';
-            $('#qzViewGrid').addClass('active');
-            $('#qzViewList').removeClass('active');
+        $('#qzColMenu').on('click', function (e) { e.stopPropagation(); });
+        $('#qzColMenu input[data-col]').on('change', function () {
+            S.cols[$(this).attr('data-col')] = $(this).prop('checked');
             savePrefs();
-            renderRows();
+            applyCols();
+        });
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#qzColMenu, #qzColBtn').length) { $('#qzColMenu').removeClass('show'); }
+        });
+
+        var treeFilterTimer = null;
+        $('#qzTreeFilter').on('input', function () {
+            clearTimeout(treeFilterTimer);
+            treeFilterTimer = setTimeout(treeApplyFilter, 150);
         });
 
         $(document).on('click', '.qz-crumb-item:not(.current)', function () {
             S.category = '';
             $('#qzCategory').val('');
             browse($(this).data('uri'));
+        });
+        $(document).on('click', '#qzCrumbMore', function (e) {
+            e.stopPropagation();
+            $('#qzCrumbMenu').toggleClass('show');
+        });
+        $(document).on('click', '.qz-crumb-menu-item', function () {
+            S.category = '';
+            $('#qzCategory').val('');
+            var uri = $(this).attr('data-uri');
+            $('#qzCrumbMenu').removeClass('show');
+            browse(uri);
+        });
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#qzCrumbMenu, #qzCrumbMore').length) { $('#qzCrumbMenu').removeClass('show'); }
         });
 
         $('#qzCheckAll').on('change', function () {
@@ -2040,8 +2345,18 @@ window.QZFiles = (function () {
         });
         $(window).on('resize', hideMenu);
 
+        $(document).on('click', '.qz-pv-btn', function (e) {
+            e.stopPropagation();
+            previewStep(parseInt($(this).attr('data-pv'), 10) || 1);
+        });
+
         /* 键盘快捷键（不在输入框内时生效） */
         $(document).on('keydown', function (e) {
+            if (PV.layerIndex !== null) {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); previewStep(-1); return; }
+                if (e.key === 'ArrowRight') { e.preventDefault(); previewStep(1); return; }
+                if (e.key === 'Escape') { layer.close(PV.layerIndex); return; }
+            }
             if ($(e.target).is('input, textarea, select, [contenteditable="true"]')) { return; }
             if (e.key === 'Escape') {
                 hideMenu();
@@ -2163,6 +2478,9 @@ window.QZFiles = (function () {
                 });
             }
         });
+        $('#qzUpBulk').on('click', 'button[data-bulk]', function () {
+            upBulkConflicts($(this).attr('data-bulk'));
+        });
         $('#qzFileInput').on('change', function () {
             upEnqueue(this.files);
             this.value = '';
@@ -2260,10 +2578,8 @@ window.QZFiles = (function () {
             if (tips) { layer.tips(tips, this, { tips: [1, '#5f5f5f'], time: 8000, maxWidth: 320 }); }
         }).on('mouseleave', '.field-tips', function () { layer.closeAll('tips'); });
 
-        if (S.view === 'grid') {
-            $('#qzViewGrid').addClass('active');
-            $('#qzViewList').removeClass('active');
-        }
+        $('#qzViewList, #qzViewGrid, #qzViewGallery').removeClass('active');
+        $('#qzView' + (S.view === 'list' ? 'List' : (S.view === 'grid' ? 'Grid' : 'Gallery'))).addClass('active');
     }
 
     return { init: init };

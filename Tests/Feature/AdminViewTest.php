@@ -108,5 +108,13 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('qzCapBar', false);
         $response->assertSee('把文件 / 文件夹拖到这里即可上传', false);
         $response->assertSee('qz-up-detail', false);
+        // 1.1.5：画廊视图、列设置、树筛选、面包屑折叠、批量冲突、预览导航、合并重试
+        $response->assertSee('qzViewGallery', false);
+        $response->assertSee('qzTreeFilter', false);
+        $response->assertSee('qzUpBulk', false);
+        $response->assertSee('qzColMenu', false);
+        $response->assertSee('qz-crumb-menu', false);
+        $response->assertSee('合并失败，已自动重新上传一次', false);
+        $response->assertSee('previewStep', false);
     }
 }
