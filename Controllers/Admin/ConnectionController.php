@@ -31,7 +31,7 @@ class ConnectionController extends Controller
 
             return [
                 'items' => collect($paginator->items())
-                    ->map(fn ($connection) => $connection->toEditArray())
+                    ->map(fn ($connection) => $connection->toListArray())
                     ->all(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),

@@ -1,9 +1,9 @@
 {{-- 文件管理主体：路径导航 + 工具栏 + 列表/网格视图 + 右键菜单 + 弹窗容器 --}}
 <style>
     .qz-bar { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
-    .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 12px; color: #5f5f5f; }
+    .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 14px; color: #5f5f5f; }
     .qz-crumb { flex: 1; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; white-space: nowrap; }
-    .qz-crumb-item { font-size: 12px; color: #5f5f5f; cursor: pointer; }
+    .qz-crumb-item { padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; }
     .qz-crumb-item:hover { color: var(--global-primary-color); }
     .qz-crumb-item.current { color: var(--global-primary-color); font-weight: 600; cursor: default; }
     .qz-crumb-sep { color: #5f5f5f; opacity: .6; padding: 0 5px; }
@@ -15,11 +15,11 @@
     .qz-capacity { font-size: 12px; color: #5f5f5f; white-space: nowrap; }
     .qz-capacity b { color: var(--global-primary-color); font-weight: 600; }
     .qz-view-switch { display: inline-flex; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
-    .qz-view-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; background: #fff; color: #5f5f5f; cursor: pointer; }
+    .qz-view-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; border: 0; background: #fff; color: #5f5f5f; cursor: pointer; }
     .qz-view-btn.active { background: var(--global-primary-color); color: #fff; }
 
     .qz-table-wrap { border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; }
-    .qz-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .qz-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .qz-table th { background: whitesmoke; color: #5f5f5f; font-weight: 400; text-align: left; padding: 10px; border-bottom: 1px solid #e6e6e6; white-space: nowrap; }
     .qz-table th.sortable { cursor: pointer; }
     .qz-table th.sortable:hover { color: var(--global-primary-color); }
@@ -42,31 +42,31 @@
     .qz-card-thumb { height: 100px; display: flex; align-items: center; justify-content: center; background: #fafafa; }
     .qz-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .qz-card-thumb .fa { font-size: 32px; color: #999; }
-    .qz-card-name { padding: 8px 10px; font-size: 12px; color: #5f5f5f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-card-name { padding: 8px 10px; font-size: 13px; color: #5f5f5f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qz-card.dir .qz-card-name { color: var(--global-primary-color); font-weight: 600; }
 
     .qz-empty { text-align: center; padding: 50px 0; color: #5f5f5f; font-size: 12px; }
     .qz-empty .fa { font-size: 48px; color: #999; display: block; margin-bottom: 10px; }
 
-    .qz-footer { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 10px; border: 1px solid #e6e6e6; border-top: none; border-radius: 0 0 var(--global-border-radius) var(--global-border-radius); font-size: 12px; color: #5f5f5f; }
+    .qz-footer { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 10px; border: 1px solid #e6e6e6; border-top: none; border-radius: 0 0 var(--global-border-radius) var(--global-border-radius); font-size: 13px; color: #5f5f5f; }
     .qz-footer .qz-selected { color: var(--global-primary-color); margin-left: 10px; }
 
     .qz-menu { display: none; position: fixed; min-width: 150px; padding: 5px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 9999; }
-    .qz-menu-item { height: 30px; line-height: 30px; padding: 0 15px; font-size: 12px; color: #5f5f5f; cursor: pointer; white-space: nowrap; }
+    .qz-menu-item { display: block; width: 100%; height: 32px; line-height: 32px; padding: 0 15px; border: 0; background: transparent; text-align: left; font-family: inherit; font-size: 14px; color: #5f5f5f; cursor: pointer; white-space: nowrap; }
     .qz-menu-item:hover { background: whitesmoke; color: var(--global-primary-color); }
     .qz-menu-item.danger { color: #ff5722; }
     .qz-menu-sep { height: 1px; margin: 5px 0; background: #e6e6e6; }
 
     .qz-drop-area { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 130px; border: 1px dashed #e6e6e6; border-radius: var(--global-border-radius); color: #5f5f5f; cursor: pointer; }
     .qz-drop-area:hover, .qz-drop-area.drag-over { border-color: var(--global-primary-color); color: var(--global-primary-color); background: whitesmoke; }
-    .qz-upload-list { max-height: 210px; overflow-y: auto; margin-top: 10px; font-size: 12px; color: #5f5f5f; }
+    .qz-upload-list { max-height: 210px; overflow-y: auto; margin-top: 10px; font-size: 13px; color: #5f5f5f; }
     .qz-upload-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f2f2f2; }
     .qz-upload-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qz-upload-state { color: #999; white-space: nowrap; }
     .qz-upload-state.ok { color: #16b777; }
     .qz-upload-state.err { color: #ff5722; }
 
-    .qz-info-table { width: 100%; font-size: 12px; color: #5f5f5f; }
+    .qz-info-table { width: 100%; font-size: 13px; color: #5f5f5f; }
     .qz-info-table td { padding: 8px; border-bottom: 1px solid #f2f2f2; word-break: break-all; }
     .qz-info-table td:first-child { width: 90px; color: #999; }
 
@@ -106,8 +106,8 @@
     <div class="qz-toolbar-right">
         <span class="qz-capacity" id="qzCapacity"></span>
         <div class="qz-view-switch">
-            <span class="qz-view-btn active" id="qzViewList" title="列表视图"><i class="fa fa-list" aria-hidden="true"></i></span>
-            <span class="qz-view-btn" id="qzViewGrid" title="网格视图"><i class="fa fa-th-large" aria-hidden="true"></i></span>
+            <button type="button" class="qz-view-btn active" id="qzViewList" title="列表视图" aria-label="列表视图"><i class="fa fa-list" aria-hidden="true"></i></button>
+            <button type="button" class="qz-view-btn" id="qzViewGrid" title="网格视图" aria-label="网格视图"><i class="fa fa-th-large" aria-hidden="true"></i></button>
         </div>
     </div>
 </div>
@@ -145,22 +145,22 @@
 </div>
 
 <div class="qz-menu" id="qzMenu">
-    <div class="qz-menu-item" data-for="row" data-action="open">打开 / 预览</div>
-    <div class="qz-menu-item" data-for="row" data-action="download">下载</div>
-    <div class="qz-menu-item" data-for="row" data-action="share" data-permission="cmspro.qzyun.share">创建分享</div>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="open">打开 / 预览</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="download">下载</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="share" data-permission="cmspro.qzyun.share">创建分享</button>
     <div class="qz-menu-sep" data-for="row"></div>
-    <div class="qz-menu-item" data-for="row" data-action="rename" data-permission="cmspro.qzyun.manage">重命名</div>
-    <div class="qz-menu-item" data-for="row" data-action="move" data-permission="cmspro.qzyun.manage">移动到</div>
-    <div class="qz-menu-item" data-for="row" data-action="copy" data-permission="cmspro.qzyun.manage">复制到</div>
-    <div class="qz-menu-item danger" data-for="row" data-action="delete" data-permission="cmspro.qzyun.manage">删除</div>
-    <div class="qz-menu-item" data-for="row" data-action="restore" data-permission="cmspro.qzyun.manage">还原</div>
-    <div class="qz-menu-item danger" data-for="row" data-action="purge" data-permission="cmspro.qzyun.manage">彻底删除</div>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="rename" data-permission="cmspro.qzyun.manage">重命名</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="move" data-permission="cmspro.qzyun.manage">移动到</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="copy" data-permission="cmspro.qzyun.manage">复制到</button>
+    <button type="button" class="qz-menu-item danger" data-for="row" data-action="delete" data-permission="cmspro.qzyun.manage">删除</button>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="restore" data-permission="cmspro.qzyun.manage">还原</button>
+    <button type="button" class="qz-menu-item danger" data-for="row" data-action="purge" data-permission="cmspro.qzyun.manage">彻底删除</button>
     <div class="qz-menu-sep" data-for="row"></div>
-    <div class="qz-menu-item" data-for="row" data-action="info">属性</div>
+    <button type="button" class="qz-menu-item" data-for="row" data-action="info">属性</button>
     <div class="qz-menu-sep" data-for="blank"></div>
-    <div class="qz-menu-item" data-for="blank" data-action="refresh">刷新</div>
-    <div class="qz-menu-item" data-for="blank" data-action="upload" data-permission="cmspro.qzyun.manage">上传文件</div>
-    <div class="qz-menu-item" data-for="blank" data-action="mkdir" data-permission="cmspro.qzyun.manage">新建文件夹</div>
+    <button type="button" class="qz-menu-item" data-for="blank" data-action="refresh">刷新</button>
+    <button type="button" class="qz-menu-item" data-for="blank" data-action="upload" data-permission="cmspro.qzyun.manage">上传文件</button>
+    <button type="button" class="qz-menu-item" data-for="blank" data-action="mkdir" data-permission="cmspro.qzyun.manage">新建文件夹</button>
 </div>
 
 <div id="qzUploadBox" style="display:none; padding:15px;">

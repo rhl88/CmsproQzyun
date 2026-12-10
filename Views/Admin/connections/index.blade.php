@@ -95,7 +95,12 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
     }
     hidePermButtons();
 
-    function request(method, url, payload, done, okMessage) {
+    function busy() {
+        var index = layer.load(1, { shade: [0.1, '#000'] });
+        return function () { layer.close(index); };
+    }
+
+    function request(method, url, payload, done, okMessage, onFinally) {
         $.ajax({ url: API + url, type: method, data: payload, dataType: 'json' })
             .done(function (res) {
                 if (res.code !== 0) { layer.msg(res.message || '操作失败', { icon: 2, time: 3000 }); return; }
@@ -105,7 +110,8 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
             .fail(function (xhr) {
                 if (xhr.status === 401) { return; }
                 layer.msg((xhr.responseJSON && xhr.responseJSON.message) || '请求失败', { icon: 2, time: 3000 });
-            });
+            })
+            .always(function () { if (onFinally) { onFinally(); } });
     }
 
     var cols = [[
@@ -183,8 +189,24 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
     function openForm(title, row) {
         if (!assertPerm()) { return; }
         currentId = row ? row.id : 0;
+
+        if (!row) {
+            fillForm(null);
+            showFormLayer(title);
+            return;
+        }
+
+        // 列表只给掩码密码，编辑时按单条详情取明文回填
+        var release = busy();
+        request('GET', '/connections/' + row.id, {}, function (data) {
+            fillForm(data);
+            showFormLayer(title);
+        }, null, release);
+    }
+
+    function fillForm(row) {
         $('#qzConnForm')[0].reset();
-        $('#qzConnId').val(currentId);
+        $('#qzConnId').val(row ? row.id : 0);
         $('#qzConnForm input[name=name]').val(row ? row.name : '');
         $('#qzConnForm input[name=base_url]').val(row ? row.base_url : 'https://pan.qzyun.net');
         $('#qzConnForm input[name=email]').val(row ? row.email : '');
@@ -194,7 +216,9 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
         $('#qzConnForm textarea[name=remark]').val(row ? (row.remark || '') : '');
         $('#qzConnForm input[name=status]').prop('checked', row ? row.status === 1 : true);
         form.render(null, 'qzConnForm');
+    }
 
+    function showFormLayer(title) {
         layer.open({
             type: 1,
             title: title,
@@ -231,10 +255,11 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
             layer.msg('请先填写站点地址、邮箱与密码', { icon: 2 });
             return;
         }
+        var release = busy();
         request('POST', '/connections/test', payload, function (data) {
             var name = data.user && (data.user.nickname || data.user.email) || '';
             layer.msg('登录成功' + (data.title ? '：' + data.title : '') + (name ? '（' + name + '）' : ''), { icon: 1, time: 2500 });
-        });
+        }, null, release);
     }
 
     function submitForm(index) {
@@ -243,6 +268,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
         var method = currentId ? 'PUT' : 'POST';
         var url = currentId ? '/connections/' + currentId : '/connections';
 
+        var release = busy();
         request(method, url, payload, function (data) {
             layer.close(index);
             if (data.login_error) {
@@ -251,7 +277,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
                 layer.msg('账号已保存并登录成功', { icon: 1 });
             }
             reload();
-        });
+        }, null, release);
         return false;
     }
 
@@ -262,18 +288,20 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
         var row = obj.data;
         if (obj.event === 'edit') { openForm('编辑云盘账号', row); }
         if (obj.event === 'test') {
+            var release = busy();
             request('POST', '/connections/' + row.id + '/test', {}, function (data) {
                 layer.msg('登录成功' + (data.title ? '：' + data.title : ''), { icon: 1 });
                 reload();
-            });
+            }, null, release);
         }
         if (obj.event === 'del') {
             layer.confirm('确定删除连接「' + esc(row.name) + '」吗？仅删除本地配置，不影响云盘文件。', { icon: 3, shade: [0.5, '#000'], shadeClose: 0 }, function (index) {
+                var release = busy();
                 request('DELETE', '/connections/' + row.id, {}, function () {
                     layer.close(index);
                     layer.msg('已删除', { icon: 1 });
                     reload();
-                });
+                }, null, release);
             });
         }
     });

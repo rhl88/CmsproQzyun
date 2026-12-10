@@ -120,12 +120,22 @@ class Connection extends BaseModel
 
     /**
      * 编辑表单输出：含解密后的密码，供后台弹窗回填。
-     * 仅限已完成 auth:admin + cmspro.qzyun.connection 校验的接口调用。
+     * 仅限已完成 auth:admin + cmspro.qzyun.connection 校验的单条详情接口调用。
      */
     public function toEditArray(): array
     {
         return $this->toSafeArray() + [
             'password' => $this->password,
+        ];
+    }
+
+    /**
+     * 列表输出：密码做掩码，避免整表账号口令一次性下发；编辑时再按单条详情取明文。
+     */
+    public function toListArray(): array
+    {
+        return $this->toSafeArray() + [
+            'password' => filled($this->attributes['password'] ?? null) ? '••••••' : '',
         ];
     }
 }

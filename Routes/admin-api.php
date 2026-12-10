@@ -4,8 +4,10 @@ use App\Apps\CmsproQzyun\Controllers\Admin\ConnectionController;
 use App\Apps\CmsproQzyun\Controllers\Admin\FileController;
 use App\Apps\CmsproQzyun\Controllers\Admin\SettingController;
 use App\Apps\CmsproQzyun\Controllers\Admin\ShareController;
+use App\Apps\CmsproQzyun\Controllers\Admin\UploadController;
 use App\Apps\CmsproQzyun\Http\Middleware\CheckAdminPermission;
 use App\Apps\CmsproQzyun\Http\Middleware\ForceJsonResponse;
+use App\Http\Responses\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
 // 文件管理：浏览、目录操作、上传、下载、回收站
@@ -31,10 +33,10 @@ Route::middleware([
     Route::get('/capacity', [FileController::class, 'capacity']);
 
     // 分片上传：init 建立云盘会话，chunk 逐片中转，complete 合并并回调
-    Route::post('/files/upload/init', [FileController::class, 'uploadInit']);
-    Route::post('/files/upload/chunk', [FileController::class, 'uploadChunk']);
-    Route::post('/files/upload/complete', [FileController::class, 'uploadComplete']);
-    Route::post('/files/upload/abort', [FileController::class, 'uploadAbort']);
+    Route::post('/files/upload/init', [UploadController::class, 'init']);
+    Route::post('/files/upload/chunk', [UploadController::class, 'chunk']);
+    Route::post('/files/upload/complete', [UploadController::class, 'complete']);
+    Route::post('/files/upload/abort', [UploadController::class, 'abort']);
 });
 
 // 账号管理：站点地址 + 登录邮箱 + 登录密码
@@ -60,7 +62,7 @@ Route::middleware([
     Route::get('/shares', [ShareController::class, 'list']);
     Route::get('/shares/connections', [ShareController::class, 'connections']);
     Route::post('/shares', [ShareController::class, 'store']);
-    Route::delete('/shares/{id}', [ShareController::class, 'destroy'])->where('id', '[A-Za-z0-9]+');
+    Route::delete('/shares/{id}', [ShareController::class, 'destroy'])->where('id', '[A-Za-z0-9_-]+');
 });
 
 // 应用设置
@@ -70,4 +72,9 @@ Route::middleware([
 ])->group(function () {
     Route::get('/settings', [SettingController::class, 'show']);
     Route::put('/settings', [SettingController::class, 'save']);
+
+    // 其余方法显式返回 JSON 错误，避免落到框架 500 调试页
+    Route::match(['post', 'patch'], '/settings', function () {
+        return ApiResponse::error(40001, '设置接口仅支持 GET（读取）与 PUT（保存）');
+    });
 });

@@ -39,16 +39,22 @@ class ShareController extends Controller
         });
     }
 
+    /**
+     * 分享列表：站点用游标分页（不返回总数），接口返回本页条目 + next_page_token，
+     * 前端按「加载更多」追加；per_page 最低 10（云盘限制）。
+     */
     public function list(Request $request)
     {
         return $this->respond(function () use ($request) {
             $connection = $this->connections->resolve((int) $request->input('connection_id', 0) ?: null);
             $client = $this->connections->client((int) $connection->id);
 
-            $data = $client->shares(
-                (int) $request->input('page', 1),
-                (int) $request->input('page_size', 20)
-            );
+            $page = max(1, (int) $request->input('page', 1));
+            $perPage = (int) $request->input('per_page', $request->input('page_size', 20));
+            $perPage = max(10, min(100, $perPage));
+            $nextToken = trim((string) $request->input('next_page_token', ''));
+
+            $data = $client->shares($page, $perPage, $nextToken ?: null);
 
             $shares = [];
             foreach (($data['shares'] ?? []) ?: [] as $share) {
@@ -69,10 +75,19 @@ class ShareController extends Controller
                 ];
             }
 
+            $pagination = is_array($data['pagination'] ?? null) ? $data['pagination'] : [];
+            $nextPageToken = (string) ($pagination['next_page_token'] ?? '');
+            $total = (int) ($pagination['total'] ?? $pagination['total_items'] ?? count($shares));
+
             return [
                 'connection' => $connection->toSafeArray(),
                 'items' => $shares,
-                'pagination' => $data['pagination'] ?? [],
+                'total' => $total,
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'pagination' => $pagination,
+                'next_page_token' => $nextPageToken,
+                'has_more' => $nextPageToken !== '',
             ];
         });
     }
@@ -111,7 +126,8 @@ class ShareController extends Controller
 
             $url = is_string($url) ? $url : (string) (($url['url'] ?? ''));
             $id = '';
-            if (preg_match('#/s/([A-Za-z0-9]+)#', $url, $matches)) {
+            // 分享 ID 可能是字母数字，也可能带连字符（如 sh-1）
+            if (preg_match('#/s/([A-Za-z0-9_-]+)#', $url, $matches)) {
                 $id = $matches[1];
             }
 

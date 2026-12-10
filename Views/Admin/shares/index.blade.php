@@ -29,6 +29,8 @@
                         </div>
                         <div class="layui-inline">
                             <button type="button" class="layui-btn layui-btn-sm" id="qzShareReload">刷新</button>
+                            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzShareMore" style="display:none;">加载更多</button>
+                            <span class="qz-share-tip" id="qzShareLoaded" style="padding-left:8px;"></span>
                         </div>
                     </form>
                 </div>
@@ -53,6 +55,9 @@ layui.use(['table', 'layer', 'jquery'], function () {
     var PERM = 'cmspro.qzyun.share';
     var tableReady = false;
     var connectionId = 0;
+    var rows = [];
+    var nextToken = '';
+    var perPage = 20;
 
     $.ajaxSetup({
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
@@ -82,7 +87,7 @@ layui.use(['table', 'layer', 'jquery'], function () {
         });
     }
 
-    function request(method, url, payload, done, okMessage) {
+    function request(method, url, payload, done, okMessage, onFinally) {
         $.ajax({ url: API + url, type: method, data: payload, dataType: 'json' })
             .done(function (res) {
                 if (res.code !== 0) { layer.msg(res.message || '操作失败', { icon: 2, time: 3000 }); return; }
@@ -92,7 +97,8 @@ layui.use(['table', 'layer', 'jquery'], function () {
             .fail(function (xhr) {
                 if (xhr.status === 401) { return; }
                 layer.msg((xhr.responseJSON && xhr.responseJSON.message) || '请求失败', { icon: 2, time: 3000 });
-            });
+            })
+            .always(function () { if (onFinally) { onFinally(); } });
     }
 
     var cols = [[
@@ -115,27 +121,51 @@ layui.use(['table', 'layer', 'jquery'], function () {
         } }
     ]];
 
-    function reload() {
-        var params = { connection_id: connectionId, page: 1, page_size: 50 };
+    function renderTable() {
         if (tableReady) {
-            table.reload('qzShareTable', { where: params });
+            table.reload('qzShareTable', { data: rows, page: { curr: 1 } });
+            updateMore();
             return;
         }
+
         table.render({
             elem: '#qzShareTable',
             id: 'qzShareTable',
-            url: API + '/shares',
-            where: params,
-            parseData: function (res) {
-                var items = (res.data && res.data.items) || [];
-                return { code: res.code, msg: res.message, count: items.length, data: items };
-            },
-            page: false,
+            data: rows,
+            page: { layout: ['count', 'prev', 'page', 'next', 'limit'], groups: 5, limit: 20, limits: [20, 50, 100] },
             cols: cols,
             skin: false,
+            text: { none: '暂无分享，去「文件管理」右键文件创建' },
             done: function () { hidePermButtons(); }
         });
         tableReady = true;
+        updateMore();
+    }
+
+    function updateMore() {
+        var more = $('#qzShareMore');
+        if (!more.length) { return; }
+        more.toggle(nextToken !== '');
+        $('#qzShareLoaded').text(rows.length ? '已加载 ' + rows.length + ' 条' : '');
+    }
+
+    function fetchShares(reset) {
+        var payload = { connection_id: connectionId, per_page: perPage };
+        if (!reset && nextToken) { payload.next_page_token = nextToken; }
+
+        var loading = layer.load(1, { shade: [0.1, '#000'] });
+        request('GET', '/shares', payload, function (data) {
+            var items = data.items || [];
+            rows = reset ? items : rows.concat(items);
+            nextToken = data.next_page_token || '';
+            renderTable();
+        }, null, function () { layer.close(loading); });
+    }
+
+    function reload() {
+        rows = [];
+        nextToken = '';
+        fetchShares(true);
     }
 
     function loadConnections() {
@@ -154,6 +184,7 @@ layui.use(['table', 'layer', 'jquery'], function () {
         reload();
     });
     $('#qzShareReload').on('click', reload);
+    $('#qzShareMore').on('click', function () { fetchShares(false); });
 
     table.on('tool(qzShareTable)', function (obj) {
         var row = obj.data;
@@ -168,11 +199,12 @@ layui.use(['table', 'layer', 'jquery'], function () {
         if (obj.event === 'del') {
             if (!assertPerm()) { return; }
             layer.confirm('确定取消分享「' + esc(row.name) + '」吗？取消后原链接立即失效。', { icon: 3, shade: [0.5, '#000'], shadeClose: 0 }, function (index) {
+                var loading = layer.load(1, { shade: [0.1, '#000'] });
                 request('DELETE', '/shares/' + row.id, { connection_id: connectionId }, function () {
                     layer.close(index);
                     layer.msg('已取消分享', { icon: 1 });
                     reload();
-                });
+                }, null, function () { layer.close(loading); });
             });
         }
     });

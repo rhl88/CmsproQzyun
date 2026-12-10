@@ -75,14 +75,14 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="qz-bottom-bar">
+                        <button type="button" class="layui-btn layui-btn-sm" id="qzSaveSetting" lay-submit lay-filter="qzSettingSave" data-permission="cmspro.qzyun.setting">保存设置</button>
+                    </div>
                 </form>
             </div>
         </div>
     </div>
-</div>
-
-<div class="qz-bottom-bar">
-    <button type="button" class="layui-btn layui-btn-sm" id="qzSaveSetting" data-permission="cmspro.qzyun.setting">保存设置</button>
 </div>
 
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
@@ -107,14 +107,17 @@ layui.use(['form', 'layer', 'jquery'], function () {
         if (tips) { layer.tips(tips, this, { tips: [1, '#5f5f5f'], time: 8000, maxWidth: 320 }); }
     }).on('mouseleave', '.field-tips', function () { layer.closeAll('tips'); });
 
-    $('#qzSaveSetting').on('click', function () {
+    form.on('submit(qzSettingSave)', function (data) {
+        var field = data.field;
         var payload = {
-            client_chunk_mb: $('#qzChunkMb').val(),
-            max_upload_mb: $('#qzMaxUpload').val(),
-            page_size: $('#qzPageSize').val(),
-            default_view: $('#qzDefaultView').val(),
-            show_thumbnail: $('#qzThumb').prop('checked') ? 1 : 0
+            client_chunk_mb: field.client_chunk_mb,
+            max_upload_mb: field.max_upload_mb,
+            page_size: field.page_size,
+            default_view: field.default_view,
+            show_thumbnail: field.show_thumbnail ? 1 : 0
         };
+
+        var index = layer.load(1, { shade: [0.1, '#000'] });
 
         $.ajax({ url: '/api/admin/cmspro/qzyun/settings', type: 'PUT', data: payload, dataType: 'json' })
             .done(function (res) {
@@ -124,7 +127,10 @@ layui.use(['form', 'layer', 'jquery'], function () {
             .fail(function (xhr) {
                 if (xhr.status === 401) { return; }
                 layer.msg((xhr.responseJSON && xhr.responseJSON.message) || '保存失败', { icon: 2, time: 3000 });
-            });
+            })
+            .always(function () { layer.close(index); });
+
+        return false;
     });
 });
 </script>

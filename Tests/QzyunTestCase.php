@@ -7,14 +7,14 @@ use App\Enums\Status;
 use App\Models\AdminRole;
 use App\Models\AdminUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
  * 全栈云盘应用 · 测试基类
  *
  * 说明：
- * 1. 应用迁移含 MySQL 专用 ALTER TABLE ... COMMENT，SQLite 无法执行，按迁移定义手工建表；
+ * 1. 直接执行应用 Migrations 目录下的迁移文件（含 1.0.1 升级补丁），保证 SQLite 内存库与
+ *    生产 MySQL 走同一套结构定义，避免「手工建表掩盖迁移缺陷」；
  * 2. 应用 ServiceProvider 仅对已安装应用注册，测试环境需手动注册以加载路由与视图命名空间。
  */
 abstract class QzyunTestCase extends TestCase
@@ -25,41 +25,21 @@ abstract class QzyunTestCase extends TestCase
     {
         parent::setUp();
 
-        $this->createTables();
+        $this->migrateApp();
         $this->registerQzyunProvider();
     }
 
-    protected function createTables(): void
+    /**
+     * 按文件名顺序执行应用迁移，迁移自身带存在性判断可重复执行。
+     */
+    protected function migrateApp(): void
     {
-        if (! Schema::hasTable('app_cmspro_qzyun_connections')) {
-            Schema::create('app_cmspro_qzyun_connections', function ($table) {
-                $table->bigIncrements('id');
-                $table->string('name', 100);
-                $table->string('base_url', 255)->default('https://pan.qzyun.net');
-                $table->string('email', 190)->default('');
-                $table->text('password')->nullable();
-                $table->string('root_uri', 255)->default('cloudreve://my');
-                $table->string('access_token', 2000)->nullable();
-                $table->string('refresh_token', 2000)->nullable();
-                $table->timestamp('token_expires_at')->nullable();
-                $table->timestamp('last_login_at')->nullable();
-                $table->string('last_error', 500)->nullable();
-                $table->unsignedTinyInteger('status')->default(1);
-                $table->integer('sort')->default(0);
-                $table->string('remark', 500)->nullable();
-                $table->timestamp('create_time')->nullable();
-                $table->timestamp('update_time')->nullable();
-            });
-        }
+        $files = glob(dirname(__DIR__).'/Migrations/*.php') ?: [];
+        sort($files);
 
-        if (! Schema::hasTable('app_cmspro_qzyun_settings')) {
-            Schema::create('app_cmspro_qzyun_settings', function ($table) {
-                $table->bigIncrements('id');
-                $table->string('key', 100)->unique('uniq_key');
-                $table->text('value')->nullable();
-                $table->timestamp('create_time')->nullable();
-                $table->timestamp('update_time')->nullable();
-            });
+        foreach ($files as $file) {
+            $migration = require $file;
+            $migration->up();
         }
     }
 

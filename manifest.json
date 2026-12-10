@@ -2,7 +2,7 @@
     "id": "cmspro.qzyun",
     "name": "全栈云盘",
     "description": "对接全栈云盘（Cloudreve v4）站点：后台配置站点地址与账号密码后模拟登录，自动维护令牌；提供文件浏览、上传、下载、预览、重命名、移动复制、回收站、分享、容量统计等与云盘一致的操作。",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "CmsPro",
     "author_url": "https://www.cmspro.cn",
     "icon": "fa fa-cloud",

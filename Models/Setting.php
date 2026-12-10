@@ -6,6 +6,8 @@ use App\Models\BaseModel;
 
 /**
  * 应用设置键值表。
+ *
+ * 字段名使用 item_key，避免与 MySQL 保留字 key 冲突。
  */
 class Setting extends BaseModel
 {
@@ -16,7 +18,14 @@ class Setting extends BaseModel
     public const UPDATED_AT = 'update_time';
 
     protected $fillable = [
-        'key',
+        'item_key',
         'value',
+        'status',
+    ];
+
+    protected $casts = [
+        'status' => 'integer',
+        'create_time' => 'datetime:Y-m-d H:i:s',
+        'update_time' => 'datetime:Y-m-d H:i:s',
     ];
 }

@@ -29,7 +29,7 @@ abstract class Controller extends BaseController
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return ApiResponse::error(50000, '操作失败：'.$e->getMessage());
+            return ApiResponse::error(50001, '操作失败：'.$e->getMessage());
         }
     }
 

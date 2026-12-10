@@ -63,7 +63,7 @@ class QzyunClient
     public static function forConnection(Connection $connection): self
     {
         return new self(
-            baseUrl: $connection->base_url ?: (string) config('apps.cmspro.qzyun.default_base_url', 'https://pan.qzyun.net'),
+            baseUrl: $connection->base_url ?: (string) (SettingService::defaults()['default_base_url'] ?? 'https://pan.qzyun.net'),
             accessToken: $connection->access_token,
             refreshToken: $connection->refresh_token,
             expiresAt: $connection->token_expires_at,
@@ -74,8 +74,8 @@ class QzyunClient
                     'token_expires_at' => $token['access_expires'] ?? null,
                 ])->save();
             },
-            timeout: (int) config('apps.cmspro.qzyun.timeout', 20),
-            transferTimeout: (int) config('apps.cmspro.qzyun.transfer_timeout', 600),
+            timeout: (int) (SettingService::defaults()['timeout'] ?? 20),
+            transferTimeout: (int) (SettingService::defaults()['transfer_timeout'] ?? 600),
         );
     }
 
@@ -186,9 +186,11 @@ class QzyunClient
      * ------------------------------------------------------------------ */
 
     /**
+     * 发起云盘请求并返回 data 原值（可能是数组，也可能是字符串，如分享链接）。
+     *
      * @throws QzyunException
      */
-    public function api(string $method, string $path, array $query = [], mixed $body = null, bool $canRetry = true): array
+    public function apiRaw(string $method, string $path, array $query = [], mixed $body = null, bool $canRetry = true): mixed
     {
         $this->ensureToken();
 
@@ -215,14 +217,14 @@ class QzyunClient
         $code = is_array($json) && array_key_exists('code', $json) ? (int) $json['code'] : null;
 
         if ($code === 0) {
-            return is_array($json['data'] ?? null) ? $json['data'] : [];
+            return $json['data'] ?? [];
         }
 
         // 凭据失效：刷新后重试一次
         if ($canRetry && ($code === self::CODE_CREDENTIAL_INVALID || $response->status() === 401)) {
             $this->refresh();
 
-            return $this->api($method, $path, $query, $body, false);
+            return $this->apiRaw($method, $path, $query, $body, false);
         }
 
         if ($code !== null) {
@@ -238,6 +240,22 @@ class QzyunClient
             0,
             $response->status()
         );
+    }
+
+    /**
+     * 同 apiRaw，但把 data 规整为数组（标量包成 ['value' => ...]），供结构化接口使用。
+     *
+     * @throws QzyunException
+     */
+    public function api(string $method, string $path, array $query = [], mixed $body = null, bool $canRetry = true): array
+    {
+        $data = $this->apiRaw($method, $path, $query, $body, $canRetry);
+
+        if (is_array($data)) {
+            return $data;
+        }
+
+        return filled($data) ? ['value' => $data] : [];
     }
 
     /**
@@ -458,17 +476,35 @@ class QzyunClient
      | 分享
      * ------------------------------------------------------------------ */
 
-    public function shares(int $page = 1, int $pageSize = 20): array
+    /**
+     * 分享列表。v4 站点使用游标分页（pagination.is_cursor=true，不返回总数），
+     * 因此 page 仅作兼容参数，翻页要带上一页返回的 next_page_token。
+     */
+    public function shares(int $page = 1, int $pageSize = 20, ?string $nextPageToken = null): array
     {
-        return $this->api('GET', '/share', [
+        $query = [
             'page' => max(1, $page),
             'page_size' => max(10, min(100, $pageSize)),
-        ]);
+        ];
+        if (filled($nextPageToken)) {
+            $query['next_page_token'] = $nextPageToken;
+        }
+
+        return $this->api('GET', '/share', $query);
     }
 
+    /**
+     * 创建分享；云盘 v4 返回的 data 是分享链接字符串。
+     */
     public function createShare(array $payload): array
     {
-        return $this->api('PUT', '/share', [], $payload);
+        $data = $this->apiRaw('PUT', '/share', [], $payload);
+
+        if (is_string($data)) {
+            return ['url' => $data];
+        }
+
+        return is_array($data) ? $data : [];
     }
 
     public function deleteShare(string $id): array

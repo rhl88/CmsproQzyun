@@ -33,9 +33,13 @@ return new class extends Migration
 
             $table->index('status', 'idx_status');
             $table->index('sort', 'idx_sort');
+            $table->index('base_url', 'idx_base_url');
         });
 
-        DB::statement("ALTER TABLE `app_cmspro_qzyun_connections` COMMENT '全栈云盘应用-账号连接表'");
+        // 表备注为 MySQL 专用语法，SQLite（测试环境）不支持，按驱动判断避免迁移中断
+        if (DB::connection()->getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE `app_cmspro_qzyun_connections` COMMENT '全栈云盘应用-账号连接表'");
+        }
     }
 
     public function down(): void

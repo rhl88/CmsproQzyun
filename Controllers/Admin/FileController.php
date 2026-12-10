@@ -2,32 +2,25 @@
 
 namespace App\Apps\CmsproQzyun\Controllers\Admin;
 
+use App\Apps\CmsproQzyun\Controllers\Admin\Concerns\PresentsQzyunFiles;
 use App\Apps\CmsproQzyun\Controllers\Controller;
 use App\Apps\CmsproQzyun\Services\ConnectionService;
 use App\Apps\CmsproQzyun\Services\QzyunClient;
 use App\Apps\CmsproQzyun\Services\QzyunException;
 use App\Apps\CmsproQzyun\Services\SettingService;
-use App\Apps\CmsproQzyun\Services\UploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * 后台：云盘文件管理与分片上传中继。
+ * 后台：云盘文件浏览与文件操作（上传见 UploadController）。
  */
 class FileController extends Controller
 {
-    protected const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif'];
-
-    protected const VIDEO_EXT = ['mp4', 'webm', 'mkv', 'mov', 'm4v', 'avi', 'flv', 'ts'];
-
-    protected const AUDIO_EXT = ['mp3', 'wav', 'flac', 'aac', 'ogg', 'm4a', 'wma'];
-
-    protected const TEXT_EXT = ['txt', 'md', 'json', 'xml', 'csv', 'log', 'ini', 'yml', 'yaml', 'php', 'js', 'css', 'html', 'htm', 'sql', 'conf'];
+    use PresentsQzyunFiles;
 
     public function __construct(
         protected ConnectionService $connections,
         protected SettingService $settings,
-        protected UploadService $uploads,
     ) {
     }
 
@@ -118,7 +111,7 @@ class FileController extends Controller
     public function createFolder(Request $request)
     {
         $data = $request->validate([
-            'uri' => 'required|string|max:2000',
+            'uri' => 'nullable|string|max:2000',
             'name' => 'required|string|max:255',
         ], [
             'name.required' => '请填写文件夹名称',
@@ -126,7 +119,7 @@ class FileController extends Controller
 
         return $this->respond(function () use ($request, $data) {
             $client = $this->client($request);
-            $parent = $this->normalizeUri($data['uri'], 'cloudreve://my');
+            $parent = $this->normalizeUri((string) ($data['uri'] ?? ''), 'cloudreve://my');
             $uri = QzyunClient::childUri($parent, trim($data['name']));
 
             return $this->normalizeFile($client->createFolder($uri));
@@ -136,7 +129,7 @@ class FileController extends Controller
     public function createFile(Request $request)
     {
         $data = $request->validate([
-            'uri' => 'required|string|max:2000',
+            'uri' => 'nullable|string|max:2000',
             'name' => 'required|string|max:255',
         ], [
             'name.required' => '请填写文件名称',
@@ -144,7 +137,7 @@ class FileController extends Controller
 
         return $this->respond(function () use ($request, $data) {
             $client = $this->client($request);
-            $parent = $this->normalizeUri($data['uri'], 'cloudreve://my');
+            $parent = $this->normalizeUri((string) ($data['uri'] ?? ''), 'cloudreve://my');
 
             return $this->normalizeFile($client->createFile(QzyunClient::childUri($parent, trim($data['name']))));
         }, '文件已创建');
@@ -350,83 +343,6 @@ class FileController extends Controller
     }
 
     /* ------------------------------------------------------------------
-     | 分片上传
-     * ------------------------------------------------------------------ */
-
-    public function uploadInit(Request $request)
-    {
-        $data = $request->validate([
-            'connection_id' => 'nullable|integer|min:0',
-            'uri' => 'required|string|max:2000',
-            'name' => 'required|string|max:255',
-            'size' => 'required|integer|min:0',
-            'mime' => 'nullable|string|max:150',
-            'last_modified' => 'nullable|integer',
-        ], [
-            'name.required' => '缺少文件名',
-            'size.required' => '缺少文件大小',
-        ]);
-
-        return $this->respond(function () use ($data, $request) {
-            $parent = $this->normalizeUri($data['uri'], 'cloudreve://my');
-            $connectionId = (int) ($data['connection_id'] ?? 0);
-            if (! $connectionId) {
-                $connectionId = (int) $this->connections->resolve(null)->id;
-            }
-
-            $result = $this->uploads->init(
-                $connectionId,
-                $parent,
-                (string) $data['name'],
-                (int) $data['size'],
-                (string) ($data['mime'] ?? 'application/octet-stream'),
-                isset($data['last_modified']) ? (int) $data['last_modified'] : null
-            );
-
-            if (! empty($result['instant'])) {
-                $result['file'] = $this->normalizeFile($result['file']);
-            }
-
-            return $result;
-        }, '上传任务已建立');
-    }
-
-    public function uploadChunk(Request $request)
-    {
-        return $this->respond(function () use ($request) {
-            $token = (string) $request->input('token', '');
-            $index = (int) $request->input('index', 0);
-
-            if ($token === '') {
-                throw new QzyunException('缺少上传任务标识');
-            }
-
-            return $this->uploads->chunk($token, $index, (string) $request->getContent(), (int) auth('admin')->id());
-        }, '分片已接收');
-    }
-
-    public function uploadComplete(Request $request)
-    {
-        return $this->respond(function () use ($request) {
-            $token = (string) $request->input('token', '');
-            if ($token === '') {
-                throw new QzyunException('缺少上传任务标识');
-            }
-
-            return $this->normalizeFile($this->uploads->complete($token, (int) auth('admin')->id()));
-        }, '上传完成');
-    }
-
-    public function uploadAbort(Request $request)
-    {
-        return $this->respond(function () use ($request) {
-            $this->uploads->abort((string) $request->input('token', ''), (int) auth('admin')->id());
-
-            return ['ok' => true];
-        }, '已取消上传');
-    }
-
-    /* ------------------------------------------------------------------
      | 内部工具
      * ------------------------------------------------------------------ */
 
@@ -503,65 +419,5 @@ class FileController extends Controller
         }
 
         return $crumbs;
-    }
-
-    protected function normalizeFile(?array $file): ?array
-    {
-        if (! $file) {
-            return null;
-        }
-
-        $metadata = is_array($file['metadata'] ?? null) ? $file['metadata'] : [];
-        $name = (string) ($file['name'] ?? '');
-
-        return [
-            'id' => (string) ($file['id'] ?? ''),
-            'name' => $name,
-            'uri' => (string) ($file['path'] ?? ''),
-            'is_dir' => ((int) ($file['type'] ?? 0)) === 1,
-            'size' => (int) ($file['size'] ?? 0),
-            'created_at' => $this->timeText(isset($file['created_at']) ? (string) $file['created_at'] : null),
-            'updated_at' => $this->timeText(isset($file['updated_at']) ? (string) $file['updated_at'] : null),
-            'metadata' => $metadata,
-            'owned' => (bool) ($file['owned'] ?? true),
-            'capability' => (string) ($file['capability'] ?? ''),
-            'primary_entity' => (string) ($file['primary_entity'] ?? ''),
-            'thumb' => ! array_key_exists('thumb:disabled', $metadata),
-            'preview_kind' => $this->previewKind($name),
-            'restore_uri' => (string) ($metadata['sys:restore_uri'] ?? ''),
-        ];
-    }
-
-    protected function previewKind(string $name): ?string
-    {
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-
-        return match (true) {
-            in_array($ext, self::IMAGE_EXT, true) => 'image',
-            in_array($ext, self::VIDEO_EXT, true) => 'video',
-            in_array($ext, self::AUDIO_EXT, true) => 'audio',
-            $ext === 'pdf' => 'pdf',
-            in_array($ext, self::TEXT_EXT, true) => 'text',
-            default => null,
-        };
-    }
-
-    protected function capacityOf(QzyunClient $client): array
-    {
-        try {
-            $capacity = $client->capacity();
-        } catch (\Throwable) {
-            return ['total' => 0, 'used' => 0, 'storage_pack_total' => 0, 'percent' => 0];
-        }
-
-        $total = (int) ($capacity['total'] ?? 0);
-        $used = (int) ($capacity['used'] ?? 0);
-
-        return [
-            'total' => $total,
-            'used' => $used,
-            'storage_pack_total' => (int) ($capacity['storage_pack_total'] ?? 0),
-            'percent' => $total > 0 ? round($used / $total * 100, 2) : 0,
-        ];
     }
 }

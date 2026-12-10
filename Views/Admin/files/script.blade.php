@@ -48,7 +48,11 @@ window.QZFiles = (function () {
         return (xhr.responseJSON && xhr.responseJSON.message) || '请求失败';
     }
 
-    function api(method, path, data) {
+    // 统一异步封装：默认带全局 loading（关掉重复点击），opts.silent 可跳过
+    function api(method, path, data, opts) {
+        opts = opts || {};
+        var loading = opts.silent ? null : layer.load(1, { shade: [0.1, '#000'] });
+
         return new Promise(function (resolve, reject) {
             $.ajax({ url: API + path, type: method, data: data || {}, dataType: 'json' })
                 .done(function (res) {
@@ -69,7 +73,8 @@ window.QZFiles = (function () {
                     }
                     layer.msg(errorText(xhr), { icon: 2, time: 3000 });
                     reject(xhr);
-                });
+                })
+                .always(function () { if (loading !== null) { layer.close(loading); } });
         });
     }
 
@@ -151,7 +156,6 @@ window.QZFiles = (function () {
 
     function browse(uri) {
         S.trash = String(uri).indexOf('cloudreve://trash') === 0;
-        var loading = layer.load(1, { shade: [0.1, '#000'] });
 
         var promise = S.trash
             ? api('GET', '/files/trash', { connection_id: S.connectionId })
@@ -174,7 +178,7 @@ window.QZFiles = (function () {
             renderCrumbs();
             renderRows();
             if (data.capacity) { renderCapacity(data.capacity); }
-        }).catch(function () {}).then(function () { layer.close(loading); });
+        }).catch(function () {});
     }
 
     function syncTrashMode() {
@@ -192,7 +196,7 @@ window.QZFiles = (function () {
         S.crumbs.forEach(function (crumb, index) {
             if (index > 0) { html += '<span class="qz-crumb-sep">/</span>'; }
             var current = index === S.crumbs.length - 1;
-            html += '<span class="qz-crumb-item' + (current ? ' current' : '') + '" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</span>';
+            html += '<button type="button" class="qz-crumb-item' + (current ? ' current' : '') + '" data-uri="' + esc(crumb.uri) + '">' + esc(crumb.name) + '</button>';
         });
         $('#qzCrumb').html(html);
     }
@@ -697,8 +701,7 @@ window.QZFiles = (function () {
                     row.text('合并分片…');
                     api('POST', '/files/upload/complete', { token: token })
                         .then(function () { done(true); })
-                        .catch(function () { done(false, '合并失败'); });
-                    return;
+                        .catch(function () { done(false, '合并失败'); });                    return;
                 }
 
                 var start = index * chunkSize;

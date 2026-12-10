@@ -165,8 +165,8 @@ class ConnectionService
     {
         $client = new QzyunClient(
             baseUrl: self::normalizeBaseUrl((string) $data['base_url']),
-            timeout: (int) config('apps.cmspro.qzyun.timeout', 20),
-            transferTimeout: (int) config('apps.cmspro.qzyun.transfer_timeout', 600),
+            timeout: (int) (SettingService::defaults()['timeout'] ?? 20),
+            transferTimeout: (int) (SettingService::defaults()['transfer_timeout'] ?? 600),
         );
 
         $result = $client->login($data['email'], (string) ($data['password'] ?? ''));
