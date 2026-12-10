@@ -92,7 +92,13 @@ class AdminViewTest extends QzyunTestCase
         $response->assertSee('<button type="button" class="qz-menu-item', false);
         $response->assertDontSee('<span class="qz-view-btn', false);
         $response->assertDontSee('<div class="qz-menu-item', false);
-        // I9：统一 api() 带 layer.load
-        $response->assertSee('layer.load(1', false);
+        // I9：加载反馈改为顶部细进度条 + 骨架屏，不再整页遮罩
+        $response->assertSee('qzProgress', false);
+        $response->assertSee('progressStart', false);
+        $response->assertDontSee('layer.load(1', false);
+        // 1.1.3：左侧文件夹树 + 地址栏路径记忆（刷新 / 前进后退还原目录）
+        $response->assertSee('qzTreeBody', false);
+        $response->assertSee('history.pushState', false);
+        $response->assertSee("'popstate'", false);
     }
 }

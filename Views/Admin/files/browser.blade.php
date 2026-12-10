@@ -1,6 +1,27 @@
 {{-- 文件管理主体：路径导航 + 工具栏 + 列表/网格视图 + 右键菜单 + 弹窗容器 --}}
 <style>
     .qz-bar { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+
+    /* 左右分栏：文件夹树 + 文件区 */
+    .qz-layout { display: flex; gap: 12px; align-items: flex-start; }
+    .qz-main { flex: 1; min-width: 0; }
+    .qz-tree { width: 224px; flex: none; position: sticky; top: 12px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); background: #fff; padding: 8px 6px; min-height: 120px; max-height: calc(100vh - 120px); overflow: auto; }
+    .qz-tree-head { padding: 4px 8px 8px; font-size: 12px; color: #999; }
+    .qz-tree-node { position: relative; }
+    .qz-tree-row { display: flex; align-items: center; height: 32px; padding-right: 6px; border-radius: 4px; color: #5f5f5f; font-size: 13px; cursor: default; }
+    .qz-tree-row:hover { background: whitesmoke; }
+    .qz-tree-row.active { background: #eef4ff; color: var(--global-primary-color); font-weight: 600; }
+    .qz-tree-caret { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #999; font-size: 12px; line-height: 20px; cursor: pointer; transition: transform .15s; transform: rotate(0deg); }
+    .qz-tree-caret.open { transform: rotate(90deg); }
+    .qz-tree-caret.empty { visibility: hidden; }
+    .qz-tree-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .qz-tree-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qz-tree-label .fa { flex: none; width: 14px; text-align: center; color: #f7b500; }
+    .qz-tree-row.active .fa { color: var(--global-primary-color); }
+    .qz-tree-children { display: none; margin-left: 14px; }
+    .qz-tree-children.open { display: block; }
+    .qz-tree-loading { padding: 4px 0 4px 20px; font-size: 12px; color: #999; }
+    @media (max-width: 992px) { .qz-tree { display: none; } }
     .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 14px; color: #5f5f5f; }
     .qz-crumb { flex: 1; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: hidden; white-space: nowrap; }
     .qz-crumb-item { padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #5f5f5f; cursor: pointer; }
@@ -26,18 +47,46 @@
     .qz-table td { padding: 8px 10px; border-bottom: 1px solid #f2f2f2; color: #5f5f5f; vertical-align: middle; }
     .qz-table tr:hover td { background: #fafafa; }
     .qz-table tr.selected td { background: #f0f7ff; }
+    .qz-table tr.qz-drop-target td { background: #e8f1ff !important; box-shadow: inset 0 0 0 1px var(--global-primary-color); }
+    .qz-card.qz-drop-target { border-color: var(--global-primary-color); box-shadow: 0 0 0 2px rgba(64,115,255,.25); }
     .qz-check { width: 16px; height: 16px; vertical-align: middle; cursor: pointer; }
     .qz-name { display: flex; align-items: center; gap: 10px; cursor: pointer; color: #5f5f5f; }
     .qz-name.dir { color: var(--global-primary-color); font-weight: 600; }
     .qz-name .fa { width: 16px; text-align: center; }
     .qz-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
     .qz-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid #eee; background: #fff; }
-    .qz-act { margin-right: 8px; color: var(--global-primary-color); cursor: pointer; }
+    .qz-act { margin-right: 8px; color: var(--global-primary-color); cursor: pointer; opacity: 0; transition: opacity .15s; }
     .qz-act.danger { color: #ff5722; }
+    .qz-table tr:hover .qz-act, .qz-table tr.selected .qz-act, .qz-table tr:focus-within .qz-act { opacity: 1; }
+    @media (hover: none) { .qz-act { opacity: 1; } }
+
+    /* 顶部细进度条：替代全屏 loading 遮罩 */
+    .qz-progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 10060; opacity: 0; transition: opacity .25s; pointer-events: none; }
+    .qz-progress.on { opacity: 1; }
+    .qz-progress i { display: block; height: 100%; width: 0; background: var(--global-primary-color); box-shadow: 0 0 6px rgba(64,115,255,.55); transition: width .2s ease; }
+
+    /* 列表加载态与骨架屏 */
+    .qz-table-wrap.qz-loading, .qz-grid.qz-loading { opacity: .55; transition: opacity .15s; }
+    .qz-table-wrap.qz-fade { animation: qzFadeIn .16s ease; }
+    @keyframes qzFadeIn { from { opacity: .55; } to { opacity: 1; } }
+    .qz-table tbody td { transition: background .12s; }
+    .qz-sk { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #f2f2f2 25%, #e8e8e8 37%, #f2f2f2 63%); background-size: 400% 100%; animation: qzShimmer 1.1s linear infinite; }
+    @keyframes qzShimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+    /* 轻提示（可带撤销） */
+    .qz-toast { position: fixed; left: 50%; bottom: 30px; transform: translate(-50%, 10px); z-index: 10070; display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: rgba(40,40,40,.92); color: #fff; font-size: 13px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
+    .qz-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .qz-toast-act { padding: 0; border: 0; background: transparent; color: #8fb4ff; font-family: inherit; font-size: 13px; cursor: pointer; }
+
+    /* 上传进行中徽标 / 收起后的胶囊 */
+    .qz-up-badge { display: none; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 4px; background: #ff5722; color: #fff; font-size: 11px; line-height: 16px; border-radius: 8px; text-align: center; }
+    .qz-up-pill { position: fixed; right: 24px; bottom: 24px; z-index: 10045; display: none; align-items: center; gap: 8px; padding: 8px 14px; background: #fff; border: 1px solid #e6e6e6; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 13px; color: #5f5f5f; cursor: pointer; }
+    .qz-up-pill.show { display: inline-flex; }
+    .qz-up-pill b { color: var(--global-primary-color); }
 
     .qz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; padding: 15px; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); }
-    .qz-card { border: 1px solid #eee; border-radius: var(--global-border-radius); overflow: hidden; cursor: pointer; background: #fff; }
-    .qz-card:hover { border-color: var(--global-primary-color); box-shadow: 0 5px 15px rgba(0,0,0,.08); }
+    .qz-card { border: 1px solid #eee; border-radius: var(--global-border-radius); overflow: hidden; cursor: pointer; background: #fff; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .qz-card:hover { border-color: var(--global-primary-color); box-shadow: 0 5px 15px rgba(0,0,0,.08); transform: translateY(-1px); }
     .qz-card.selected { border-color: var(--global-primary-color); background: #f0f7ff; }
     .qz-card-thumb { height: 100px; display: flex; align-items: center; justify-content: center; background: #fafafa; }
     .qz-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -51,7 +100,8 @@
     .qz-footer { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 10px; border: 1px solid #e6e6e6; border-top: none; border-radius: 0 0 var(--global-border-radius) var(--global-border-radius); font-size: 13px; color: #5f5f5f; }
     .qz-footer .qz-selected { color: var(--global-primary-color); margin-left: 10px; }
 
-    .qz-menu { display: none; position: fixed; min-width: 150px; padding: 5px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 9999; }
+    .qz-menu { display: none; position: fixed; min-width: 150px; padding: 5px 0; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 9999; animation: qzMenuIn .12s ease; }
+    @keyframes qzMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
     .qz-menu-item { display: block; width: 100%; height: 32px; line-height: 32px; padding: 0 15px; border: 0; background: transparent; text-align: left; font-family: inherit; font-size: 14px; color: #5f5f5f; cursor: pointer; white-space: nowrap; }
     .qz-menu-item:hover { background: whitesmoke; color: var(--global-primary-color); }
     .qz-menu-item.danger { color: #ff5722; }
@@ -61,7 +111,8 @@
     .qz-drop-area:hover, .qz-drop-area.drag-over { border-color: var(--global-primary-color); color: var(--global-primary-color); background: whitesmoke; }
 
     /* 右下角上传队列（对齐云盘网页端体验） */
-    .qz-up-panel { position: fixed; right: 24px; bottom: 24px; z-index: 10050; width: 380px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e6e6e6; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+    .qz-up-panel { position: fixed; right: 24px; bottom: 24px; z-index: 10050; width: 380px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e6e6e6; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.18); animation: qzUpIn .18s ease; }
+    @keyframes qzUpIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     .qz-up-head { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 8px 0 16px; border-bottom: 1px solid #f2f2f2; }
     .qz-up-title { font-size: 14px; font-weight: 600; color: #333; }
     .qz-up-title span { margin-left: 6px; font-weight: 400; color: #999; font-size: 12px; }
@@ -130,6 +181,17 @@
     .qz-act-item .qz-act-ip { color: #999; font-size: 12px; display: block; margin-top: 2px; }
 </style>
 
+<div class="qz-progress" id="qzProgress" aria-hidden="true"><i></i></div>
+<div class="qz-toast" id="qzToast" role="status" aria-live="polite"><span class="qz-toast-text"></span><button type="button" class="qz-toast-act"></button></div>
+<div class="qz-up-pill" id="qzUpPill"><b id="qzUpPillText">上传中</b><span id="qzUpPillPct"></span></div>
+
+<div class="qz-layout">
+<aside class="qz-tree" id="qzTree" aria-label="文件夹树">
+    <div class="qz-tree-head">文件夹</div>
+    <div id="qzTreeBody"></div>
+</aside>
+<div class="qz-main">
+
 <div class="qz-bar">
     <select id="qzConnection" class="qz-select" lay-ignore aria-label="云盘账号"></select>
     <div class="qz-crumb" id="qzCrumb"></div>
@@ -146,7 +208,7 @@
 
 <div class="qz-toolbar">
     <div class="layui-btn-container">
-        <button type="button" class="layui-btn layui-btn-sm" id="qzUpload" data-permission="cmspro.qzyun.manage"><i class="fa fa-upload" aria-hidden="true"></i> 上传</button>
+        <button type="button" class="layui-btn layui-btn-sm" id="qzUpload" data-permission="cmspro.qzyun.manage"><i class="fa fa-upload" aria-hidden="true"></i> 上传<span class="qz-up-badge" id="qzUpBadge"></span></button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzUploadDir" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-open-o" aria-hidden="true"></i> 上传目录</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFolder" data-permission="cmspro.qzyun.manage"><i class="fa fa-folder-o" aria-hidden="true"></i> 新建文件夹</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="qzNewFile" data-permission="cmspro.qzyun.manage"><i class="fa fa-file-o" aria-hidden="true"></i> 新建文件</button>
@@ -194,6 +256,9 @@
         <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" id="qzBatchCopy" style="display:none;" data-permission="cmspro.qzyun.manage">复制到</button>
         <button type="button" class="layui-btn layui-btn-xs layui-btn-danger" id="qzBatchDelete" style="display:none;" data-permission="cmspro.qzyun.manage">删除</button>
     </div>
+</div>
+
+</div>
 </div>
 
 <div class="qz-menu" id="qzMenu">
