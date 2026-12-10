@@ -1,7 +1,8 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.0.0　更新：2026-12-10
+> 应用 ID：`cmspro.qzyun`　版本：1.0.1　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
+> 官方说明：https://www.cmspro.cn/help/2
 
 ## 一、后台功能
 
@@ -75,7 +76,7 @@
 
 ### 分享（权限 `cmspro.qzyun.share`）
 
-`GET /shares`、`GET /shares/connections`、`POST /shares`、`DELETE /shares/{id}`
+`GET /shares`（`page` + `per_page`，返回 `total/current_page/per_page`）、`GET /shares/connections`、`POST /shares`、`DELETE /shares/{id}`（id 允许字母、数字、`_`、`-`）
 
 ### 设置（权限 `cmspro.qzyun.setting`）
 
@@ -85,8 +86,10 @@
 
 | 表 | 说明 | 关键字段 |
 |----|------|----------|
-| `app_cmspro_qzyun_connections` | 站点账号连接 | `base_url`、`email`、`password`（密文）、`access_token`、`refresh_token`、`token_expires_at`、`last_login_at`、`last_error`、`status`、`sort` |
-| `app_cmspro_qzyun_settings` | 应用设置 KV | `key`（唯一）、`value` |
+| `app_cmspro_qzyun_connections` | 站点账号连接 | `base_url`（`idx_base_url`）、`email`、`password`（密文）、`access_token`、`refresh_token`、`token_expires_at`、`last_login_at`、`last_error`、`status`、`sort` |
+| `app_cmspro_qzyun_settings` | 应用设置 KV | `item_key`（唯一，避开 MySQL 保留字）、`value`、`status` |
+
+> 1.0.1 起 `settings.key` 更名为 `item_key` 并补 `status`，由迁移 `2026_12_11_000003_upgrade_settings_and_connections_index.php` 幂等升级；旧库升级后索引名沿用 `uniq_key`（数据无影响）。
 
 ## 五、错误码映射
 
@@ -101,3 +104,5 @@
 | 403 | 无权限 | 当前账号无此操作权限 |
 | 404 | 不存在 | 文件或目录不存在 |
 | 41000 | 应用内未分类错误 | 原样返回可读消息 |
+| 50001 | 应用内部异常 | 「操作失败：…」，堆栈只进日志 |
+| 40001 | 请求参数不合法 | 如设置接口用 POST 提交时提示「仅支持 GET / PUT」 |

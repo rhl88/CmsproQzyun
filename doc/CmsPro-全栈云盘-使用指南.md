@@ -1,6 +1,8 @@
 # CmsPro 全栈云盘 · 使用指南
 
-> 应用 ID：`cmspro.qzyun`　适用：CMSPRO v5 及以上、PHP 8.3+
+> 应用 ID：`cmspro.qzyun`　版本：1.0.1　适用：CMSPRO v5 及以上、PHP 8.3+
+>
+> 官方说明：https://www.cmspro.cn/help/2
 
 ## 一、安装
 
@@ -23,10 +25,12 @@ php artisan app:install cmspro.qzyun
 |------|------|------|
 | 连接名称 | 后台显示名，建议带站点与账号标识 | `存储节点1` |
 | 站点地址 | 云盘根地址；不写协议会自动补 `https://`，末尾 `/` 自动去掉 | `https://pan.qzyun.net` |
-| 登录邮箱 | 云盘登录邮箱 | `715287@qq.com` |
-| 登录密码 | 云盘登录密码；编辑时留空表示不改 | `rhl5672032` |
+| 登录邮箱 | 云盘登录邮箱 | `node1@example.com` |
+| 登录密码 | 云盘登录密码；编辑时留空表示不改 | `YourPassword` |
 | 根目录 | 文件管理默认进入的 URI | `cloudreve://my` |
 | 状态 / 排序 / 备注 | 启用开关；数字越小越靠前 | — |
+
+> 凭据只存在你自己的数据库里，列表接口返回掩码 `••••••`，编辑弹窗点击时才按单条详情取明文回填；请勿把真实口令写进文档或提交到仓库。
 
 保存时会立刻用这组凭据调用 `/api/v4/session/token` 模拟登录：
 
@@ -59,7 +63,7 @@ php artisan app:install cmspro.qzyun
 
 **删除与回收站**：删除默认进回收站；切到「回收站」视图可单条还原、彻底删除或清空。注意：未完成的上传会话会让文件处于锁定状态，删除会提示「文件正在上传或锁定中」，先在回收站/上传列表取消该会话。
 
-**分享**：右键「分享」，可设访问密码、有效期（天）、是否允许下载。创建成功后弹窗给出链接（形如 `https://pan.qzyun.net/s/3VwUo/abc123`）并可一键复制；到「分享管理」可查看访问量、复制链接或取消分享。
+**分享**：右键「分享」，可设访问密码、有效期（天）、是否允许下载。创建成功后弹窗给出链接（形如 `https://pan.qzyun.net/s/3VwUo/abc123`）并可一键复制；到「分享管理」可分页浏览（默认每页 20 条，可切 50 / 100）、查看访问量、复制链接或取消分享。云盘接口要求每页至少 10 条，所以下拉里没有更小的选项。
 
 **容量**：页面底部显示已用 / 总量与百分比，随账号切换实时刷新。
 
@@ -93,10 +97,11 @@ A：`pan.qzyun.net` 未开启 `/file/search`（返回 40019），应用只在当
 A：可以，两者都是 Cloudreve v4，新增两条连接即可；文件页下拉切换。
 
 **Q：密码存在数据库里安全吗？**
-A：密码与刷新令牌都用 `APP_KEY` 派生的 AES-256 加密存储，`APP_KEY` 变更后旧密文不可解，需要重填密码。
+A：密码与刷新令牌都用 `APP_KEY` 派生的 AES-256 加密存储，`APP_KEY` 变更后旧密文不可解，需要重填密码。账号列表接口只下发掩码 `••••••`，点「编辑」时才按单条详情取明文回填到弹窗。
 
-## 六、验证记录（2026-12-10）
+## 六、验证记录（2026-12-11）
 
-- 真实账号 `715287@qq.com`（站点 `https://pan.qzyun.net`）端到端通过：模拟登录成功 → 根目录列出 6 个条目 → 容量 `1TB / 已用 12.5GB` → 站点聚合正确；验证用连接记录已清理。
-- 应用级测试：`php artisan test app/Apps/CmsproQzyun/Tests` → **25 项 / 117 断言通过**。
-- `https://pan.cdn.ad` 经接口探测确认为同一套 Cloudreve v4（`site/config/basic` 返回 `title=FullStack Storage`；用应用客户端请求 `session/token` 返回 `40080 Incorrect password or email address`，已被翻译为「账号或密码错误」）。未持有该站点账号，故未做登录成功与文件操作验证。
+- 真实账号（站点 `https://pan.qzyun.net`）端到端通过：模拟登录成功 → 根目录列出 6 个条目 → 容量 `1TB / 已用 12.5GB` → 站点聚合正确；验证用连接记录已清理。
+- 应用级测试：`php artisan test app/Apps/CmsproQzyun/Tests` → **68 项 / 352 断言通过**。
+- `https://pan.cdn.ad` 经接口探测确认为同一套 Cloudreve v4（`site/config/basic` 返回 `title=FullStack Storage`；用错误口令请求 `session/token` 返回 `40080 Incorrect password or email address`，已被翻译为「账号或密码错误」）。
+- 1.0.1 升级：`settings.key → item_key` 补 `status`、`connections.base_url` 补索引，已在开发库执行迁移并复验字段与索引；旧库升级走同一补丁。

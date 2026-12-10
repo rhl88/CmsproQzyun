@@ -4,11 +4,12 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.0.0 |
-| 文档版本 | 1.0.0 |
-| 更新日期 | 2026-12-10 |
+| 应用版本 | 1.0.1 |
+| 文档版本 | 1.0.1 |
+| 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
+| 官方说明 | https://www.cmspro.cn/help/2 |
 
 ## 应用概述
 
@@ -18,7 +19,7 @@
 
 **支持多站点、多账号**：连接是一行一条记录，`站点地址` 允许重复，因此「同一站点的多个账号」与「多个站点的各自账号」可以并存，文件页顶部下拉切换即可，切换后所有操作（含上传分片、下载、缩略图、分享）都按所选账号的站点与令牌执行。文件页会记住上次选择的账号（`localStorage`），刷新不丢上下文。
 
-凭据口径：登录密码与刷新令牌使用 `Crypt`（AES-256-CBC + `APP_KEY`）加密入库，`APP_KEY` 变更后无法解密，连接不会因此报错，编辑时提示重填密码；账号列表的「编辑」接口（仅 `cmspro.qzyun.connection` 权限）回填解密后的明文密码，便于直接测试登录。
+凭据口径：登录密码与刷新令牌使用 `Crypt`（AES-256-CBC + `APP_KEY`）加密入库，`APP_KEY` 变更后无法解密，连接不会因此报错，编辑时提示重填密码。账号**列表接口**不再下发明文，只返回掩码 `••••••` 与 `has_password` 标记；编辑弹窗按 `GET /connections/{id}` 取解密后的明文回填，仅 `cmspro.qzyun.connection` 权限可访问，避免整表口令下发到浏览器内存。
 
 ## 核心能力
 
@@ -46,11 +47,12 @@ CmsproQzyun/
 ├── ServiceProvider.php               # 后台页面路由 + 后台接口路由 + 视图命名空间
 ├── Install.php                       # 迁移安装 / 卸载 / 升级
 ├── README.md
+├── Assets/                           # 应用自有静态资源目录（当前视图样式内联，见目录内说明）
 ├── .exportignore / .gitignore
 ├── Config/qzyun.php                  # 默认站点、超时、切片与上传上限默认值
 ├── Routes/admin.php                  # 四个后台页面
 ├── Routes/admin-api.php              # 文件 / 账号 / 分享 / 设置四组接口
-├── Migrations/                       # 连接表、设置表
+├── Migrations/                       # 连接表、设置表、1.0.1 升级补丁（3 个）
 ├── Models/Connection.php             # 加密凭据 + 令牌缓存 + 安全输出
 ├── Models/Setting.php
 ├── Services/
@@ -59,14 +61,15 @@ CmsproQzyun/
 │   ├── ConnectionService.php         # 连接 CRUD、模拟登录、客户端构造
 │   ├── UploadService.php             # 分片上传会话与中继
 │   └── SettingService.php
-├── Controllers/Admin/                # File / Connection / Share / Setting
+├── Controllers/Admin/                # File / Upload / Connection / Share / Setting
+│   └── Concerns/PresentsQzyunFiles.php  # 文件展示口径（浏览与上传共用）
 ├── Http/Middleware/                  # 权限校验、强制 JSON
 ├── Views/Admin/files/                # 文件管理器（index / browser / script）
 ├── Views/Admin/connections/          # 账号列表 + 表单片段
-├── Views/Admin/shares/               # 分享列表
+├── Views/Admin/shares/               # 分享列表（分页）
 ├── Views/Admin/settings/             # 设置页（固定底部保存栏）
-├── Tests/                            # 25 项：Unit 7 + Feature 18
-└── doc/                              # 特性清单 / 使用指南 / 扩展指南
+├── Tests/                            # 68 项：Unit 7 + Feature 61
+└── doc/                              # 特性清单 / 使用指南 / 扩展指南 / 验收报告
 ```
 
 ## 应用文档
@@ -83,12 +86,12 @@ CmsproQzyun/
 php artisan test app/Apps/CmsproQzyun/Tests
 ```
 
-当前结果：**25 项通过 / 117 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 18 项覆盖连接 CRUD、站点聚合与筛选、多账号隔离、文件浏览与新建删除、设置读写与校验、四个页面渲染）。
+当前结果：**68 项通过 / 352 断言**（Unit 7 项覆盖登录、40069/40080 错误码翻译、令牌刷新与重试、分页合并、路径编码；Feature 61 项覆盖连接 CRUD 与登录回写、站点聚合与筛选、多账号隔离、文件浏览与全部文件操作接口、分片上传全流程、分享游标分页与创建取消、设置读写与方法兜底、校验契约、四个页面渲染）。
 
 ## 已知限制
 
 - **站点搜索未开启**：`pan.qzyun.net` 的 `/api/v4/file/search` 返回 40019（站点未启用），文件页只做当前目录内前端筛选，不做远端全文检索。
 - **上传走服务端中继**：浏览器分片到 CMSPRO，再由服务端逐片 PUT 到云盘预签名地址；受 `post_max_size` / `max_execution_time` 与「单文件上限」设置约束，不是浏览器直传。
-- **分享列表分页**：云盘要求 `page_size >= 10`，分享页固定取前 50 条，不提供翻页。
+- **分享列表分页**：云盘要求 `page_size >= 10`，分享页按 `per_page` 分页（默认 20，可选 20/50/100），服务端返回 `total` 驱动 Layui 分页器。
 - **登录验证码**：若目标站点开启 Turnstile 等人机校验，接口登录会被拒绝，需要站点侧关闭或改用令牌。
 - **多站点凭据隔离**：令牌按连接行存储，同一浏览器切换账号只影响当前请求，不会串用令牌；但「应用设置」是全局的，不区分站点。

@@ -1,5 +1,9 @@
 # CmsPro 全栈云盘 · 扩展指南
 
+> 应用 ID：`cmspro.qzyun`　版本：1.0.1　适用：CMSPRO v5 及以上、PHP 8.3+
+>
+> 官方说明：https://www.cmspro.cn/help/2
+>
 > 面向二次开发：如何在应用内复用客户端、新增接口、扩展多站点能力。
 
 ## 一、分层与职责
@@ -16,8 +20,10 @@ SettingService（KV 设置，白名单键）
 约定：
 
 - 所有云盘调用都走 `QzyunClient::api()`，它负责 `ensureToken()`、Bearer 头、JSON 解析、`40020` 刷新重试与错误码翻译；
-- 控制器只调 Service，不直接 `Http::`；
-- 业务异常统一抛 `QzyunException`，由 `Controller::respond()` 转成 `{code, message}`。
+- 返回 `data` 不是数组的接口（如 `PUT /share` 直接返回分享链接字符串）走 `QzyunClient::apiRaw()`，它返回原始 data，不做数组包装；
+- 控制器只调 Service，不直接 `Http::`；文件分发时上传类动作放 `UploadController`，浏览与文件操作放 `FileController`，展示字段统一由 `Concerns\PresentsQzyunFiles` 提供；
+- 业务异常统一抛 `QzyunException`，由 `Controller::respond()` 转成 `{code, message}`；内部异常统一 `50001`；
+- 应用设置一律通过 `SettingService`（读 DB）或 `SettingService::defaults()`（读 `Config/qzyun.php`），不再使用 `config('apps.cmspro.qzyun.*')`。
 
 ## 二、拿到某个账号的客户端
 
@@ -125,5 +131,7 @@ POST /files/upload/abort     → DELETE /file/upload {id, uri} 取消，否则�
 
 - 不改 `code/` 下框架文件，全部改动留在 `app/Apps/CmsproQzyun/`；
 - 不执行 `composer` 写操作；
-- 迁移必须幂等（`Schema::hasTable` 先判），MySQL 注释语句在 SQLite 下不可用，测试基类手工建表；
+- 迁移必须幂等（`Schema::hasTable` / `hasColumn` 先判），表注释等 MySQL 专有语句要包 `DB::connection()->getDriverName() === 'mysql'` 判断，测试基类按文件名顺序真实执行迁移，不手工建表；
+- 设置表键名是 `item_key`（避开 MySQL 保留字 `key`），不要写回 `key`；
+- 账号列表只出掩码密码，需要明文时走单条详情（`GET /connections/{id}`，`cmspro.qzyun.connection` 权限）；
 - 新增写接口必须同时补 `Tests/` 用例，并跑 `php artisan test app/Apps/CmsproQzyun/Tests`。
