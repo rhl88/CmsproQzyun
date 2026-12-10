@@ -238,7 +238,7 @@ class FileEnhancementApiTest extends QzyunTestCase
         $this->assertStringContainsString('同名文件已存在', (string) $response->json('message'));
     }
 
-    public function test_勾选覆盖上传先删除旧文件再建会话(): void
+    public function test_勾选覆盖上传以版本方式建会话且保留文件ID(): void
     {
         $this->actingAdmin();
         $this->makeConnection();
@@ -248,10 +248,6 @@ class FileEnhancementApiTest extends QzyunTestCase
 
             if (str_contains($url, '/api/v4/file/info')) {
                 return Http::response(['code' => 0, 'data' => $this->baseFile()]);
-            }
-
-            if ($request->method() === 'DELETE' && str_contains($url, '/api/v4/file')) {
-                return Http::response(['code' => 0, 'data' => []]);
             }
 
             if (str_contains($url, '/api/v4/file/upload') && $request->method() === 'PUT') {
@@ -292,9 +288,15 @@ class FileEnhancementApiTest extends QzyunTestCase
         $response->assertOk()->assertJsonPath('code', 0);
         $this->assertSame('cloudreve://my/note.md', $response->json('data.uri'));
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
-            && str_contains($request->url(), '/api/v4/file')
-            && $request['uris'] === ['cloudreve://my/note.md']);
+        // 覆盖必须在旧文件上追加版本（entity_type=version），而不是先删除再新建，
+        // 否则文件 ID 与直链都会变化。
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_contains($request->url(), '/api/v4/file/upload')
+            && $request['entity_type'] === 'version'
+            && $request['uri'] === 'cloudreve://my/note.md');
+
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'DELETE'
+            && str_contains($request->url(), '/api/v4/file'));
     }
 
     public function test_目录补齐逐级创建子目录(): void

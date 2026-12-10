@@ -54,8 +54,10 @@ class UploadService
         $client = $this->connections->client($connectionId);
         $uri = QzyunClient::childUri($parentUri, $name);
 
-        // 同名冲突：云盘建会话阶段会直接拒绝，这里先判定，
-        // 勾选覆盖时删除旧文件（进回收站，可还原）后再建会话，与网页端「覆盖已有文件」一致。
+        // 同名冲突：云盘建会话阶段会直接拒绝，这里先判定。
+        // 勾选覆盖时以 entity_type=version 建会话，在旧文件上追加新版本，
+        // 文件 ID / 直链保持不变（网页端「覆盖已有文件」同样是这个语义）；
+        // 注意不能先删旧文件再新建，那样会换掉文件 ID，直链也会跟着变。
         $existing = null;
         try {
             $existing = $client->info($uri);
@@ -63,6 +65,7 @@ class UploadService
             // 不存在即可正常创建
         }
 
+        $entityType = null;
         if ($existing) {
             if (((int) ($existing['type'] ?? 0)) === 1) {
                 throw new QzyunException('同名目录已存在，请更换文件名或删除目录后重试', self::CODE_DIR_CONFLICT);
@@ -72,12 +75,13 @@ class UploadService
                 throw new QzyunException('同名文件已存在', self::CODE_FILE_CONFLICT);
             }
 
-            $client->delete([$uri]);
+            $entityType = 'version';
         }
 
-        // 空文件直接建 0 字节文件，S3 分片不接受 0 字节分片
+        // 空文件直接建 0 字节文件，S3 分片不接受 0 字节分片；
+        // 覆盖场景走内容更新接口，同样保留原文件 ID 与直链。
         if ($size === 0) {
-            $file = $client->createFile($uri);
+            $file = $existing ? $client->putContent($uri, '') : $client->createFile($uri);
 
             return ['instant' => true, 'file' => $file, 'uri' => $uri];
         }
@@ -87,7 +91,8 @@ class UploadService
             $size,
             $mime,
             $lastModified,
-            $this->policyId($client, $parentUri)
+            $this->policyId($client, $parentUri),
+            $entityType
         );
 
         $sessionId = (string) ($session['session_id'] ?? '');

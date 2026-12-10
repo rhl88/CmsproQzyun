@@ -561,7 +561,7 @@ class QzyunClient
      *
      * @return array{session_id: string, upload_id: string, chunk_size: int, upload_urls: array, completeURL: string, callback_secret: string, storage_policy: array, uri: string}
      */
-    public function createUploadSession(string $uri, int $size, string $mime, ?int $lastModifiedMs = null, ?string $policyId = null): array
+    public function createUploadSession(string $uri, int $size, string $mime, ?int $lastModifiedMs = null, ?string $policyId = null, ?string $entityType = null): array
     {
         $body = [
             'uri' => $uri,
@@ -571,6 +571,11 @@ class QzyunClient
         ];
         if ($policyId) {
             $body['policy_id'] = $policyId;
+        }
+        // entity_type=version 表示在已有文件上追加一个新版本，文件 ID 与直链保持不变；
+        // 网页端「覆盖已有文件」即走该参数，而不是先删除再新建。
+        if ($entityType) {
+            $body['entity_type'] = $entityType;
         }
 
         // 云盘建会话会同步向对象存储申请预签名地址，偶发上游直接断开连接（cURL 52）。
