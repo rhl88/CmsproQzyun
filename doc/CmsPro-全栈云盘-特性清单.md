@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.8　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.9　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -28,6 +28,7 @@
 | 移动、复制 | 目录选择器 | `POST /files/move` |
 | 删除（软删除进回收站） | 工具栏 / 右键 | `DELETE /files`；被上传会话占用时返回 40073 + 冲突 token |
 | 解除占用并重试删除 | 删除锁定文件时自动询问 | `DELETE /files/lock`（`tokens`）释放上传会话锁，再重试原删除；列表用「上传中」标记占用文件 |
+| 服务端镜像上传（供资源分发使用） | 托管服务「资源分发」发布时调用 | `Services/MirrorUploadService`：不依赖 `auth('admin')`，按根目录逐级建目录、S3 预签名分片直传、同名文件用 `entity_type=version` 覆盖并保留文件 ID/直链；合并失败整单重传一次；返回 `/f/d/{分享短ID}/{name}` 强制下载直链 |
 | 回收站列表、还原、彻底删除、清空 | 文件管理回收站视图 | `GET /files/trash`、`POST /files/restore`、`DELETE /files`、`DELETE /files/trash` |
 | 下载（单文件直链 / 多选打包） | 右键 / 工具栏 | `GET /files/url`、`GET /files/download` |
 | 预览（图片 / 视频 / 音频 / PDF / 文本） | 双击文件 | `GET /files/preview` |

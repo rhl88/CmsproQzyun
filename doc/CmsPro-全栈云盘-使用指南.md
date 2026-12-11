@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 使用指南
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.8　适用：CMSPRO v5 及以上、PHP 8.3+
+> 应用 ID：`cmspro.qzyun`　版本：1.1.9　适用：CMSPRO v5 及以上、PHP 8.3+
 >
 > 官方说明：https://www.cmspro.cn/help/2
 
@@ -109,7 +109,21 @@ php artisan app:install cmspro.qzyun
 
 设置是全局的（不分站点），保存按钮固定在页面底部。
 
-## 五、常见问题
+## 五、服务端镜像上传
+
+该能力不提供给普通用户手动操作，由托管服务的「资源分发」在发布包推送后调用，用于把当前版本同步到 Qzyun 国内/海外站点。
+
+- 入口：`Services/MirrorUploadService::uploadToFolder($connectionId, $folderUri, $localPath, $name, $overwrite = true)`。
+- 不依赖后台登录态：直接按连接 ID 取 `QzyunClient`，适合命令行/队列/发布流程。
+- 目录：从通道根目录开始逐级 `ensureFolder`，不存在时创建；目录段会做安全字符替换。
+- 上传：`createUploadSession` 取 S3 预签名分片地址 → 浏览器/服务端 `PUT` 分片 → `completeMultipart` → `notifyUploadCallback`。
+- 覆盖：同名文件存在时以 `entity_type=version` 建会话，保留原文件 ID 与直链；零字节文件走 `PUT /file/content`。
+- 自愈：合并分片失败先重试 2 次；仍失败则丢弃会话、整单重传 1 次；再失败才返回错误（对应你遇到的 `cURL error 60` 证书过期、`cURL error 52` 空响应等场景）。
+- 返回：`success`、`message`、`remote_uri`、`url`、`size`、`sha256`、`etag`、`file_id`；`url` 固定用 `/f/d/{分享短ID}/{name}`，带 `Content-Disposition`，下载文件名不会变成对象 ID。
+
+> 镜像目录由托管服务统一为 `root_uri/cmspro-distribution/{biz_type}/{sha1(biz_type|biz_key) 前16位}/`，本应用只负责“把文件传到指定目录”，不判断业务类型。
+
+## 六、常见问题
 
 **Q：提示「登录状态已失效，请重新测试连接」？**
 A：访问令牌与刷新令牌都过期了。到账号管理点该行「测试」，会用保存的密码重新登录；密码改过则先「编辑」更新密码。
@@ -129,7 +143,7 @@ A：可以，两者都是 Cloudreve v4，新增两条连接即可；文件页下
 **Q：密码存在数据库里安全吗？**
 A：密码与刷新令牌都用 `APP_KEY` 派生的 AES-256 加密存储，`APP_KEY` 变更后旧密文不可解，需要重填密码。账号列表接口只下发掩码 `••••••`，点「编辑」时才按单条详情取明文回填到弹窗。
 
-## 六、验证记录（2026-12-11）
+## 七、验证记录（2026-12-11）
 
 - 真实账号（站点 `https://pan.qzyun.net`）端到端通过：模拟登录成功 → 根目录列出 6 个条目 → 容量 `1TB / 已用 12.5GB` → 站点聚合正确；验证用连接记录已清理。
 - 应用级测试：`php artisan test app/Apps/CmsproQzyun/Tests` → **68 项 / 352 断言通过**。

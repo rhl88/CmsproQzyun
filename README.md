@@ -4,8 +4,8 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.1.8 |
-| 文档版本 | 1.1.8 |
+| 应用版本 | 1.1.9 |
+| 文档版本 | 1.1.9 |
 | 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
@@ -18,6 +18,8 @@
 登录打通后，后台「文件管理」提供与云盘网页端一致的操作：目录浏览、上传、下载、预览、新建、重命名、移动 / 复制、删除、回收站还原与清空、批量打包下载、分享创建与取消、容量统计。
 
 **支持多站点、多账号**：连接是一行一条记录，`站点地址` 允许重复，因此「同一站点的多个账号」与「多个站点的各自账号」可以并存，文件页顶部下拉切换即可，切换后所有操作（含上传分片、下载、缩略图、分享）都按所选账号的站点与令牌执行。文件页会记住上次选择的账号（`localStorage`），刷新不丢上下文。
+
+**服务端镜像上传**：`Services/MirrorUploadService` 供托管服务「资源分发」调用，不依赖后台登录态，按连接 ID 与目录 URI 直接把发布包同名覆盖到 Qzyun；合并分片失败会先重试再整单重传一次，返回 `/f/d/{分享短ID}/{name}` 强制下载直链。
 
 凭据口径：登录密码与刷新令牌使用 `Crypt`（AES-256-CBC + `APP_KEY`）加密入库，`APP_KEY` 变更后无法解密，连接不会因此报错，编辑时提示重填密码。账号**列表接口**不再下发明文，只返回掩码 `••••••` 与 `has_password` 标记；编辑弹窗按 `GET /connections/{id}` 取解密后的明文回填，仅 `cmspro.qzyun.connection` 权限可访问，避免整表口令下发到浏览器内存。
 
@@ -38,6 +40,7 @@
 | 上传建会话重试（cURL 52 空响应自动重试 + 浏览器 UA / Origin / Referer） | `QzyunClient::createUploadSession()`、`browserHeaders()` |
 | 拖拽上传与右下角上传队列（进度、速度、剩余时间、并行 1–3、取消、重试、覆盖开关、隐藏/清除已完成） | `Views/Admin/files/script.blade.php` 上传段 |
 | 上传合并失败自愈（合并重试 2 次 → 整单重传 1 次 → 报错） | `upComplete()`、`upReupload()` |
+| 服务端镜像上传（资源分发调用；逐级建目录、同名版本覆盖、合并失败重试后整单重传） | `Services/MirrorUploadService.php` |
 | 断点续传（同页面内会话有效时只补传剩余分片） | `upStart()` 的 `resume` 分支、`upDirect()/upRelay()` 起始分片 |
 | 同名冲突行内处理（红字说明 + 重命名 / 覆盖 / 删除三图标，不打断队列） | `upConflict()`、`upRowHtml()` |
 | 批量同名冲突（全部重命名 / 全部覆盖 / 全部删除） | `upBulkConflicts()` |
@@ -77,6 +80,7 @@ CmsproQzyun/
 │   ├── QzyunException.php            # 业务码异常
 │   ├── ConnectionService.php         # 连接 CRUD、模拟登录、客户端构造
 │   ├── UploadService.php             # 上传会话、浏览器直传协调与合并回调
+│   ├── MirrorUploadService.php       # 服务端镜像上传（资源分发调用）
 │   └── SettingService.php
 ├── Controllers/Admin/                # File / Upload / Connection / Share / Setting
 │   └── Concerns/PresentsQzyunFiles.php  # 文件展示口径（浏览与上传共用）
