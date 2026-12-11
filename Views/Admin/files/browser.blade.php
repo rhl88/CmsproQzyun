@@ -25,6 +25,8 @@
     .qz-tree-children { display: none; margin-left: 14px; }
     .qz-tree-children.open { display: block; }
     .qz-tree-loading { padding: 4px 0 4px 20px; font-size: 12px; color: #999; }
+    .qz-tree-retry { margin: 2px 0 2px 20px; padding: 0; border: 0; background: none; color: var(--global-primary-color); font-size: 12px; cursor: pointer; }
+    .qz-tree-retry:hover { text-decoration: underline; }
     @media (max-width: 992px) { .qz-tree { display: none; } }
     .qz-select { height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); font-size: 14px; color: #5f5f5f; }
     .qz-crumb { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; height: 30px; padding: 0 10px; background: #fff; border: 1px solid #e6e6e6; border-radius: var(--global-border-radius); overflow: visible; white-space: nowrap; }

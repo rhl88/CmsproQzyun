@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 使用指南
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.9　适用：CMSPRO v5 及以上、PHP 8.3+
+> 应用 ID：`cmspro.qzyun`　版本：1.1.10　适用：CMSPRO v5 及以上、PHP 8.3+
 >
 > 官方说明：https://www.cmspro.cn/help/2
 

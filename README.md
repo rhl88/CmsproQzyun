@@ -4,12 +4,13 @@
 |------|------|
 | 应用 ID | `cmspro.qzyun` |
 | 应用名称 | 全栈云盘 |
-| 应用版本 | 1.1.9 |
-| 文档版本 | 1.1.9 |
+| 应用版本 | 1.1.10 |
+| 文档版本 | 1.1.10 |
 | 更新日期 | 2026-12-11 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 对接系统 | Cloudreve v4（已在 `pan.qzyun.net`、`pan.cdn.ad` 实测） |
 | 官方说明 | https://www.cmspro.cn/help/2 |
+| 官方主页 | https://www.cmspro.cn/apps/cmspro.qzyun |
 
 ## 应用概述
 

@@ -1,6 +1,6 @@
 # CmsPro 全栈云盘 · 特性清单
 
-> 应用 ID：`cmspro.qzyun`　版本：1.1.9　更新：2026-12-11
+> 应用 ID：`cmspro.qzyun`　版本：1.1.10　更新：2026-12-11
 > 对接目标：Cloudreve v4（`pan.qzyun.net`、`pan.cdn.ad` 已实测同一套 API）
 > 官方说明：https://www.cmspro.cn/help/2
 

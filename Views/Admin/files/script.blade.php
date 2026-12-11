@@ -422,7 +422,7 @@ window.QZFiles = (function () {
         return (!S.category && uri === S.uri && S.files && S.files.length) ? S.files : null;
     }
 
-    function treeLoad(uri, box, cb, force) {
+    function treeLoad(uri, box, cb, force, attempt) {
         if (box.data('loaded')) { if (cb) { cb(); } return; }
         if (box.data('loading')) { return; }
         var seed = force ? null : treeSeed(uri);
@@ -432,13 +432,30 @@ window.QZFiles = (function () {
             return;
         }
         var connId = TREE.connId;
+        attempt = attempt || 0;
         box.data('loading', true).html('<div class="qz-tree-loading">加载中…</div>');
-        api('GET', '/files', { connection_id: connId, uri: uri, order_by: 'name', order_direction: 'asc' }, { silent: true, quiet: true }).then(function (data) {
-            treeFill(box, data.files);
-            if (cb) { cb(); }
-        }).catch(function () {
-            box.data('loading', false).html('<div class="qz-tree-loading">加载失败</div>');
-        });
+
+        function load(n) {
+            api('GET', '/files', { connection_id: connId, uri: uri, order_by: 'name', order_direction: 'asc' }, { silent: true, quiet: true }).then(function (data) {
+                if (TREE.connId !== connId) { return; }
+                treeFill(box, data.files);
+                if (cb) { cb(); }
+            }).catch(function () {
+                if (TREE.connId !== connId) { return; }
+                if (n < 2) {
+                    // 首载偶发失败：静默退避重试，避免把「加载失败」直接甩给用户
+                    setTimeout(function () { load(n + 1); }, 350 * (n + 1));
+                    return;
+                }
+                box.data('loading', false).html('<button type="button" class="qz-tree-retry">加载失败，点击重试</button>');
+                box.find('.qz-tree-retry').on('click', function () {
+                    box.removeData('loaded');
+                    treeLoad(uri, box, cb, true, 0);
+                });
+            });
+        }
+
+        load(attempt);
     }
 
     function treeBuild() {
