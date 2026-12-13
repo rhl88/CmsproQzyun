@@ -376,7 +376,7 @@ window.QZFiles = (function () {
     function treeRowHtml(uri, name, isRoot) {
         return '<div class="qz-tree-node" data-uri="' + esc(uri) + '">'
             + '<div class="qz-tree-row" data-uri="' + esc(uri) + '">'
-            + '<button type="button" class="qz-tree-caret" data-uri="' + esc(uri) + '" aria-label="展开或折叠"></button>'
+            + '<button type="button" class="qz-tree-caret" data-uri="' + esc(uri) + '" aria-label="展开或折叠"><i class="fa fa-caret-right" aria-hidden="true"></i></button>'
             + '<button type="button" class="qz-tree-label" data-uri="' + esc(uri) + '"><i class="fa ' + (isRoot ? 'fa-hdd-o' : 'fa-folder-o') + '" aria-hidden="true"></i><span>' + esc(name) + '</span></button>'
             + '</div><div class="qz-tree-children" data-children="' + esc(uri) + '"></div></div>';
     }

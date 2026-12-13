@@ -15,8 +15,10 @@
     .qz-tree-row:hover { background: whitesmoke; }
     .qz-tree-row.active { background: #eef4ff; color: var(--global-primary-color); font-weight: 600; }
     .qz-tree-row.hit .qz-tree-label { color: var(--global-primary-color); }
-    .qz-tree-caret { flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #999; font-size: 12px; line-height: 20px; cursor: pointer; transition: transform .15s; transform: rotate(0deg); }
-    .qz-tree-caret.open { transform: rotate(90deg); }
+    .qz-tree-caret { display: flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #999; font-size: 14px; line-height: 20px; cursor: pointer; }
+    .qz-tree-caret:hover { background: rgba(0, 0, 0, .05); color: var(--global-primary-color); }
+    .qz-tree-caret .fa { transition: transform .15s ease; }
+    .qz-tree-caret.open .fa { transform: rotate(90deg); }
     .qz-tree-caret.empty { visibility: hidden; }
     .qz-tree-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
     .qz-tree-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
